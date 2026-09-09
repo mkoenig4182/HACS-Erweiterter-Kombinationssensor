@@ -50,24 +50,40 @@ class UiMathSensor(SensorEntity):
         all_entity_ids = list(set(self._s_plus + self._s_minus))
         if all_entity_ids:
             self.async_on_remove(
-                **async_track_state_change_event**(self.hass, all_entity_ids, async_listener)
+                async_track_state_change_event(self.hass, all_entity_ids, async_listener)
             )
 
     @property
     def native_value(self):
         """Calculate state."""
         total = 0.0
+        
+        # 1. Plus-Sensoren aufsummieren (einzeln filtern)
         for entity_id in self._s_plus:
             total += self._get_filtered_value(entity_id)
+            
+        # 2. Minus-Sensoren abziehen (einzeln filtern)
         for entity_id in self._s_minus:
             total -= self._get_filtered_value(entity_id)
+            
+        # 3. KORREKTUR: Das ENDERGEBNIS ebenfalls an den Grenzwerten prüfen
+        if total < self._min_val:
+            _LOGGER.debug(f"Berechnetes Endergebnis {total} liegt unter Minimum {self._min_val}. Setze auf Minimum.")
+            return round(self._min_val, 2)
+            
+        if total > self._max_val:
+            _LOGGER.debug(f"Berechnetes Endergebnis {total} liegt über Maximum {self._max_val}. Setze auf Maximum.")
+            return round(self._max_val, 2)
+            
         return round(total, 2)
 
     @property
     def native_unit_of_measurement(self):
         """Inherit unit of measurement from the first positive sensor."""
         if self._s_plus and len(self._s_plus) > 0:
-            state_obj = self.hass.states.get(self._s_plus[0])
+            # Holt das erste Element aus der Liste der Plus-Sensoren
+            first_sensor = self._s_plus[0]
+            state_obj = self.hass.states.get(first_sensor)
             if state_obj and "unit_of_measurement" in state_obj.attributes:
                 return state_obj.attributes["unit_of_measurement"]
         return None
@@ -76,20 +92,22 @@ class UiMathSensor(SensorEntity):
     def device_class(self):
         """Inherit device class from the first positive sensor."""
         if self._s_plus and len(self._s_plus) > 0:
-            state_obj = self.hass.states.get(self._s_plus[0])
+            # Holt das erste Element aus der Liste der Plus-Sensoren
+            first_sensor = self._s_plus[0]
+            state_obj = self.hass.states.get(first_sensor)
             if state_obj and "device_class" in state_obj.attributes:
                 return state_obj.attributes["device_class"]
         return None
 
     def _get_filtered_value(self, entity_id):
-        """Get state and apply exclusion."""
+        """Get state and apply exclusion to input sensors."""
         state_obj = self.hass.states.get(entity_id)
         if state_obj is None or state_obj.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return 0.0
         try:
             val = float(state_obj.state)
             if val < self._min_val or val > self._max_val:
-                _LOGGER.warning(f"Wert {val} von {entity_id} aufgrund von Grenzwerten ausgeschlossen.")
+                _LOGGER.warning(f"Eingangswert {val} von {entity_id} aufgrund von Grenzwerten ausgeschlossen.")
                 return 0.0
             return val
         except ValueError:
