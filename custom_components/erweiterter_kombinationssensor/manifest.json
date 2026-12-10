@@ -3,11 +3,11 @@
   "name": "Erweiterter Kombinationssensor (+-)",
   "codeowners": ["@mkoenig4182"],
   "config_flow": true,
-  "integration_type": "helper",
   "dependencies": [],
   "documentation": "https://github.com/mkoenig4182/HACS-Erweiterter-Kombinationssensor/tree/main",
-  "issue_tracker": "https://github.com/mkoenig4182/HACS-Erweiterter-Kombinationssensor/issues",
+  "integration_type": "helper",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mkoenig4182/HACS-Erweiterter-Kombinationssensor/issues",
   "requirements": [],
   "version": "1.2.4"
 }
