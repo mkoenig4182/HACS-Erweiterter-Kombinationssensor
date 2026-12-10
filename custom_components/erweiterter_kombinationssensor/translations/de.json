@@ -3,28 +3,56 @@
     "step": {
       "user": {
         "title": "Erweiterter Kombinationssensor (+-)",
-        "description": "Erstellt einen Sensor, der Werte addiert, subtrahiert und fehlerhafte Werte ausschließt.",
+        "description": "Waehle einen Namen und den Referenzsensor. Der Referenzsensor bestimmt Einheit und Sensorklasse und filtert im naechsten Schritt die auswaehlbaren Sensoren.",
         "data": {
           "name": "Name des Helfers",
+          "reference_sensor": "Referenzsensor"
+        }
+      },
+      "sensors": {
+        "title": "Sensoren und Grenzwerte",
+        "description": "Es sind nur Sensoren waehlbar, die zum Referenzsensor passen (gleiche Sensorklasse und Einheit). Werte ausserhalb der Grenzen werden nicht aufgezeichnet.",
+        "data": {
           "sensors_plus": "Sensoren (Plus-Rechnung)",
           "sensors_minus": "Sensoren (Minus-Rechnung)",
-          "min_value": "Minimalwert (Ausschluss-Grenze)",
-          "max_value": "Maximalwert (Ausschluss-Grenze)"
+          "min_value": "Minimalwert (Plausibilitaetsgrenze)",
+          "max_value": "Maximalwert (Plausibilitaetsgrenze)",
+          "state_class": "Statistik-Klasse (state_class)"
         }
       }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen angeben.",
+      "reference_unavailable": "Der Referenzsensor ist nicht verfuegbar oder liefert noch keinen Wert.",
+      "min_greater_than_max": "Der Minimalwert muss kleiner als der Maximalwert sein.",
+      "duplicate_sensor": "Diese Sensoren stehen gleichzeitig in Plus- und Minus-Liste: {entities}",
+      "self_reference": "Der Helfer kann sich nicht selbst als Sensor verwenden.",
+      "unit_mismatch": "Diese Sensoren passen nicht zum Referenzsensor (Einheit {unit}): {entities}"
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Kombinationssensor bearbeiten",
+        "description": "Name, Referenzsensor, Sensoren und Grenzwerte bearbeiten. Ein Wechsel des Referenzsensors aendert Einheit und Sensorklasse.",
         "data": {
+          "name": "Name des Helfers",
+          "reference_sensor": "Referenzsensor",
           "sensors_plus": "Sensoren (Plus-Rechnung)",
           "sensors_minus": "Sensoren (Minus-Rechnung)",
-          "min_value": "Minimalwert (Ausschluss-Grenze)",
-          "max_value": "Maximalwert (Ausschluss-Grenze)"
+          "min_value": "Minimalwert (Plausibilitaetsgrenze)",
+          "max_value": "Maximalwert (Plausibilitaetsgrenze)",
+          "state_class": "Statistik-Klasse (state_class)"
         }
       }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen angeben.",
+      "reference_unavailable": "Der Referenzsensor ist nicht verfuegbar oder liefert noch keinen Wert.",
+      "min_greater_than_max": "Der Minimalwert muss kleiner als der Maximalwert sein.",
+      "duplicate_sensor": "Diese Sensoren stehen gleichzeitig in Plus- und Minus-Liste: {entities}",
+      "self_reference": "Der Helfer kann sich nicht selbst als Sensor verwenden.",
+      "unit_mismatch": "Diese Sensoren passen nicht zum Referenzsensor (Einheit {unit}): {entities}"
     }
   }
 }

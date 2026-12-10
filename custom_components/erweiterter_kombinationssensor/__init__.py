@@ -1,19 +1,115 @@
-from homeassistant.core import HomeAssistant
+"""Setup fuer den Erweiterten Kombinationssensor (+-)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.core import HomeAssistant
+
+from .const import (
+    CONF_DEVICE_CLASS,
+    CONF_MAX_VALUE,
+    CONF_MIN_VALUE,
+    CONF_NAME,
+    CONF_REFERENCE_SENSOR,
+    CONF_SENSORS_MINUS,
+    CONF_SENSORS_PLUS,
+    CONF_STATE_CLASS,
+    CONF_UNIT_OF_MEASUREMENT,
+    CONFIG_ENTRY_VERSION,
+    DEFAULT_MAX_VALUE,
+    DEFAULT_MIN_VALUE,
+    PLATFORMS,
+    STATE_CLASS_TOTAL,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _as_list(value: Any) -> list[str]:
+    """Return a clean list of entity ids."""
+    if not value:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [str(item) for item in value if item]
+
+
+def _as_float(value: Any, default: float) -> float:
+    """Return a float or the given default."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Erweiterter Kombinationssensor (+-) from a config entry."""
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-    
-    # KORREKTUR: Nutzt jetzt die aktuelle Methode 'add_update_listener' für moderne HA-Versionen
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload config entry after options change."""
+    """Reload the config entry after settings changed."""
     await hass.config_entries.async_reload(entry.entry_id)
 
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate version 1 entries (no reference sensor) to version 2."""
+    if entry.version > CONFIG_ENTRY_VERSION:
+        return False
+
+    if entry.version == 1:
+        settings: dict[str, Any] = dict(entry.data)
+        settings.update(dict(entry.options))
+
+        plus = _as_list(settings.get(CONF_SENSORS_PLUS))
+        if not plus:
+            _LOGGER.error(
+                "Migration von %s nicht moeglich: Es ist kein Plus-Sensor hinterlegt. "
+                "Bitte den Helfer neu erstellen",
+                entry.title,
+            )
+            return False
+
+        reference = plus[0]
+        state = hass.states.get(reference)
+        new_data = {
+            CONF_NAME: str(entry.title or settings.get(CONF_NAME) or ""),
+            CONF_REFERENCE_SENSOR: reference,
+            CONF_SENSORS_PLUS: plus[1:],
+            CONF_SENSORS_MINUS: _as_list(settings.get(CONF_SENSORS_MINUS)),
+            CONF_MIN_VALUE: _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
+            CONF_MAX_VALUE: _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE),
+            CONF_STATE_CLASS: STATE_CLASS_TOTAL,
+            CONF_UNIT_OF_MEASUREMENT: (
+                state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+            ),
+            CONF_DEVICE_CLASS: (
+                state.attributes.get(ATTR_DEVICE_CLASS) if state else None
+            ),
+        }
+
+        hass.config_entries.async_update_entry(
+            entry,
+            data=new_data,
+            options={},
+            version=CONFIG_ENTRY_VERSION,
+        )
+        _LOGGER.info(
+            "Helfer %s auf Version %s migriert (Referenzsensor: %s)",
+            entry.title,
+            CONFIG_ENTRY_VERSION,
+            reference,
+        )
+
+    return True
