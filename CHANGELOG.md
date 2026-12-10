@@ -1,10 +1,10 @@
 # Changelog
 
-Ab Version `2026.12.124` gilt das Format `YYYY.MM.NNN` (Jahr.Monat.laufende Nummer, ohne Punkte aus der alten Version). Die Nummer zählt monatsübergreifend weiter: `124`, `125`, `126` …
+Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
-## 2026.12.124
+## 2026.12.001
 
-Ersetzt `1.2.4` (gleicher Funktionsstand, neue Versionsnummer).
+Ersetzt die kurzzeitig verwendete Nummer `2026.12.124` (gleicher Funktionsstand, neues Zaehlschema).
 
 * Referenzsensor: Der erste gewählte Sensor bestimmt Einheit und Sensorklasse; alle weiteren Selektoren werden danach gefiltert (kein Einheitenmix mehr).
 * `min_value`/`max_value` gelten nur noch als Plausibilitätsgrenzen für Eingangswerte, das Ergebnis wird nicht mehr gekappt.
@@ -12,11 +12,3 @@ Ersetzt `1.2.4` (gleicher Funktionsstand, neue Versionsnummer).
 * `state_class` (Standard `total`) übernommen -> Energie-Dashboard und Langzeitstatistiken.
 * Name, Referenzsensor, Sensoren, Grenzen und Statistik-Klasse nachträglich über den Options-Flow änderbar.
 * HACS-Manifest korrigiert, `iot_class` auf `local_push`, Brand-Icon und CI-Validierung (hassfest/HACS/ruff).
-
-## 1.2.4
-
-* Funktionsstand vor der Umstellung auf `YYYY.MM.NNN` (Referenzsensor, Plausibilitaetsgrenzen, Energie-Dashboard, HACS-Fixes).
-
-## 1.2.3
-
-* Ausgangsstand (GitHub).
