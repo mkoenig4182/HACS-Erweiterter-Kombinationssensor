@@ -27,7 +27,6 @@ from .const import (
     CONF_MAX_VALUE,
     CONF_MIN_VALUE,
     CONF_NAME,
-    CONF_REFERENCE_SENSOR,
     CONF_SENSORS_MINUS,
     CONF_SENSORS_PLUS,
     CONF_STATE_CLASS,
@@ -82,12 +81,18 @@ class ErweiterterKombinationssensor(SensorEntity):
         self._attr_unique_id = config_entry.entry_id
         self._attr_name = str(settings.get(CONF_NAME) or config_entry.title)
 
-        self._reference = str(settings.get(CONF_REFERENCE_SENSOR) or "")
         plus = _as_list(settings.get(CONF_SENSORS_PLUS))
         minus = _as_list(settings.get(CONF_SENSORS_MINUS))
 
-        self._plus = list(dict.fromkeys([self._reference, *plus]))
+        self._plus = list(dict.fromkeys(plus))
         self._minus = [item for item in dict.fromkeys(minus) if item not in self._plus]
+        # Referenz: erster Plus-Sensor, sonst erster Minus-Sensor.
+        self._reference = (
+            self._plus[0] if self._plus else (self._minus[0] if self._minus else "")
+        )
+        self._reference_role = (
+            "plus" if self._plus else ("minus" if self._minus else "none")
+        )
 
         self._min_value = _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE)
         self._max_value = _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE)
@@ -135,6 +140,7 @@ class ErweiterterKombinationssensor(SensorEntity):
         """Expose the reference sensor and the currently excluded values."""
         return {
             "reference_sensor": self._reference,
+            "reference_role": self._reference_role,
             "excluded_entities": self._excluded,
         }
 

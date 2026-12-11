@@ -64,52 +64,63 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Migrate version 1 entries (no reference sensor) to version 2."""
+    """Migrate old entries to the current schema (reference is derived)."""
     if entry.version > CONFIG_ENTRY_VERSION:
         return False
 
-    if entry.version == 1:
-        settings: dict[str, Any] = dict(entry.data)
-        settings.update(dict(entry.options))
+    if entry.version >= CONFIG_ENTRY_VERSION:
+        return True
 
-        plus = _as_list(settings.get(CONF_SENSORS_PLUS))
-        if not plus:
-            _LOGGER.error(
-                "Migration von %s nicht moeglich: Es ist kein Plus-Sensor hinterlegt. "
-                "Bitte den Helfer neu erstellen",
-                entry.title,
-            )
-            return False
+    settings: dict[str, Any] = dict(entry.data)
+    settings.update(dict(entry.options))
 
-        reference = plus[0]
-        state = hass.states.get(reference)
-        new_data = {
-            CONF_NAME: str(entry.title or settings.get(CONF_NAME) or ""),
-            CONF_REFERENCE_SENSOR: reference,
-            CONF_SENSORS_PLUS: plus[1:],
-            CONF_SENSORS_MINUS: _as_list(settings.get(CONF_SENSORS_MINUS)),
-            CONF_MIN_VALUE: _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
-            CONF_MAX_VALUE: _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE),
-            CONF_STATE_CLASS: STATE_CLASS_TOTAL,
-            CONF_UNIT_OF_MEASUREMENT: (
-                state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
-            ),
-            CONF_DEVICE_CLASS: (
-                state.attributes.get(ATTR_DEVICE_CLASS) if state else None
-            ),
-        }
+    plus = _as_list(settings.get(CONF_SENSORS_PLUS))
+    minus = _as_list(settings.get(CONF_SENSORS_MINUS))
+    old_reference = str(settings.get(CONF_REFERENCE_SENSOR) or "")
 
-        hass.config_entries.async_update_entry(
-            entry,
-            data=new_data,
-            options={},
-            version=CONFIG_ENTRY_VERSION,
-        )
-        _LOGGER.info(
-            "Helfer %s auf Version %s migriert (Referenzsensor: %s)",
+    # Version 1/2: Die Referenz war ein eigenes Feld und wurde der Plus-Liste
+    # vorangestellt. Version 3 leitet sie aus der ersten Position ab.
+    if old_reference and old_reference not in plus and old_reference not in minus:
+        plus = [old_reference, *plus]
+
+    if not plus and not minus:
+        _LOGGER.error(
+            "Migration von %s nicht moeglich: Es ist kein Sensor hinterlegt. "
+            "Bitte den Helfer neu erstellen",
             entry.title,
-            CONFIG_ENTRY_VERSION,
-            reference,
         )
+        return False
 
+    reference = plus[0] if plus else minus[0]
+    state = hass.states.get(reference)
+    unit = settings.get(CONF_UNIT_OF_MEASUREMENT)
+    device_class = settings.get(CONF_DEVICE_CLASS)
+    if state is not None:
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, unit)
+        device_class = state.attributes.get(ATTR_DEVICE_CLASS, device_class)
+
+    new_data = {
+        CONF_NAME: str(entry.title or settings.get(CONF_NAME) or ""),
+        CONF_REFERENCE_SENSOR: reference,
+        CONF_SENSORS_PLUS: plus,
+        CONF_SENSORS_MINUS: minus,
+        CONF_MIN_VALUE: _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
+        CONF_MAX_VALUE: _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE),
+        CONF_STATE_CLASS: str(settings.get(CONF_STATE_CLASS) or STATE_CLASS_TOTAL),
+        CONF_UNIT_OF_MEASUREMENT: unit,
+        CONF_DEVICE_CLASS: device_class,
+    }
+
+    hass.config_entries.async_update_entry(
+        entry,
+        data=new_data,
+        options={},
+        version=CONFIG_ENTRY_VERSION,
+    )
+    _LOGGER.info(
+        "Helfer %s auf Version %s migriert (Referenzsensor: %s)",
+        entry.title,
+        CONFIG_ENTRY_VERSION,
+        reference,
+    )
     return True
