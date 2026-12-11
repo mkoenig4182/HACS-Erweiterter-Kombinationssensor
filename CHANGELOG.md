@@ -2,6 +2,13 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.004
+
+* **Vorschau-Zeile in Schritt 2:** Unter den Feldern steht die Summe der gespeicherten Auswahl inkl. Aufschluesselung pro Sensor und Anzahl ausgeschlossener Werte.
+* **Neuer Schritt 3 "Vorschau":** Nach dem Absenden von Schritt 2 zeigt der Flow die Summe der gerade gewaehlten Sensoren und bietet "Speichern" / "Zurueck".
+* Rechenkern nach `calculation.py` ausgelagert - Entitaet und Vorschau rechnen identisch (Einheit, min/max, NaN, unavailable).
+* Options-Flow zeigt die Vorschau ebenfalls (Bestand und neue Auswahl).
+
 ## 2026.12.003
 
 * **Zweistufiger Flow mit echtem Filter:** Schritt 1 waehlt Name + ersten Sensor, Schritt 2 zeigt Plus- und Minus-Liste gefiltert auf dessen Sensorklasse (`device_class`) - ein W-Sensor blendet kWh-Entitaeten aus.

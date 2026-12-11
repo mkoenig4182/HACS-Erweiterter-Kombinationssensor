@@ -16,7 +16,8 @@ Ein mächtiger, über die Benutzeroberfläche (UI) gesteuerter Helfer für Home 
 * **Automatischer Filter:** Schritt 1 wählt den **ersten Sensor** – er bestimmt Einheit und Sensorklasse. In Schritt 2 sind Plus- und Minus-Liste auf genau diese Sensorklasse gefiltert (ein W-Sensor blendet kWh-Entitäten aus); die Einheit wird beim Speichern zusätzlich geprüft.
 * **Plausibilitätsgrenzen:** Globales Minimum und Maximum für **Eingangswerte**. Werte außerhalb werden nicht aufgezeichnet (tragen 0 bei, werden als `excluded_entities` ausgewiesen). Das Ergebnis selbst wird nicht gekappt.
 * **Energie-Dashboard:** `device_class`, `unit_of_measurement` und `state_class` (Standard `total`) werden übernommen, damit die Entität in Langzeitstatistiken und im Energie-Dashboard nutzbar ist.
-* **Nachträglich editierbar:** Name, Sensoren, Grenzen und Statistik-Klasse lassen sich jederzeit über „Konfigurieren" ändern; die aktuelle Referenz wird im Dialog angezeigt.
+* **Vorschau mit Summe:** Schritt 2 zeigt unter den Feldern eine Vorschau (`Sensor A: +10,5 kWh · Summe: 12 kWh`), Schritt 3 bestätigt die Summe der neuen Auswahl vor dem Speichern.
+* **Nachträglich editierbar:** Name, Sensoren, Grenzen und Statistik-Klasse lassen sich jederzeit über „Konfigurieren" ändern; die aktuelle Referenz und die Vorschau werden im Dialog angezeigt.
 * **100 % UI:** Keine `configuration.yaml` nötig – zwei Schritte beim Anlegen, zwei beim Bearbeiten.
 
 ### Verhalten im Detail

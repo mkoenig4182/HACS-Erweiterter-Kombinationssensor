@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import math
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -15,13 +14,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
-    STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .calculation import (
+    STATUS_EXCLUDED,
+    STATUS_UNIT_MISMATCH,
+    calculate,
+)
 from .const import (
     CONF_DEVICE_CLASS,
     CONF_MAX_VALUE,
@@ -177,27 +179,35 @@ class ErweiterterKombinationssensor(SensorEntity):
 
     def _update_value(self) -> None:
         """Calculate and cache the current value."""
-        total = 0.0
-        usable = 0
-        excluded: list[str] = []
+        result = calculate(
+            self.hass,
+            self._plus,
+            self._minus,
+            self._min_value,
+            self._max_value,
+            self._attr_native_unit_of_measurement,
+        )
 
-        for entity_id in self._plus:
-            value = self._read_value(entity_id, excluded)
-            if value is None:
-                continue
-            total += value
-            usable += 1
+        for entry in result.entries:
+            if entry.status == STATUS_UNIT_MISMATCH:
+                self._warn_once(
+                    entry.entity_id,
+                    "Einheit von %s passt nicht zu %s - Wert wird ignoriert",
+                    entry.entity_id,
+                    self._attr_native_unit_of_measurement,
+                )
+            elif entry.status == STATUS_EXCLUDED:
+                self._warn_once(
+                    entry.entity_id,
+                    "Wert von %s liegt ausserhalb von %s bis %s - wird nicht aufgezeichnet",
+                    entry.entity_id,
+                    self._min_value,
+                    self._max_value,
+                )
 
-        for entity_id in self._minus:
-            value = self._read_value(entity_id, excluded)
-            if value is None:
-                continue
-            total -= value
-            usable += 1
+        self._excluded = sorted(result.excluded)
 
-        self._excluded = sorted(excluded)
-
-        if usable == 0:
+        if result.total is None:
             self._attr_native_value = None
             self._available = not self._has_sources()
             if self._available:
@@ -205,57 +215,12 @@ class ErweiterterKombinationssensor(SensorEntity):
                 self._attr_native_value = 0.0
             return
 
-        self._attr_native_value = round(total, 4)
+        self._attr_native_value = round(result.total, 4)
         self._available = True
 
     def _has_sources(self) -> bool:
         """Return True if any sensor is configured."""
         return bool(self._plus or self._minus)
-
-    def _read_value(self, entity_id: str, excluded: list[str]) -> float | None:
-        """Read one source value, applying unit and plausibility checks."""
-        state = self.hass.states.get(entity_id)
-
-        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            return None
-
-        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-        if (
-            self._attr_native_unit_of_measurement is not None
-            and unit != self._attr_native_unit_of_measurement
-        ):
-            self._warn_once(
-                entity_id,
-                "Einheit von %s (%s) passt nicht zu %s - Wert wird ignoriert",
-                entity_id,
-                unit,
-                self._attr_native_unit_of_measurement,
-            )
-            excluded.append(entity_id)
-            return None
-
-        try:
-            value = float(state.state)
-        except (TypeError, ValueError):
-            return None
-
-        if (
-            not math.isfinite(value)
-            or value < self._min_value
-            or value > self._max_value
-        ):
-            self._warn_once(
-                entity_id,
-                "Wert %s von %s liegt ausserhalb von %s bis %s - wird nicht aufgezeichnet",
-                value,
-                entity_id,
-                self._min_value,
-                self._max_value,
-            )
-            excluded.append(entity_id)
-            return None
-
-        return value
 
     def _warn_once(self, entity_id: str, message: str, *args: Any) -> None:
         """Log a condition for an entity only once."""

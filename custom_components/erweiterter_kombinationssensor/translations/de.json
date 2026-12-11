@@ -11,13 +11,20 @@
       },
       "sensors": {
         "title": "Erweiterter Kombinationssensor (+-) - Schritt 2",
-        "description": "Referenz: **{reference}**. Plus- und Minus-Liste sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft. Werte ausserhalb der Grenzen werden nicht aufgezeichnet.",
+        "description": "Referenz: **{reference}**. Plus- und Minus-Liste sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft.\n\n{preview}",
         "data": {
           "sensors_plus": "Sensoren (Plus-Rechnung)",
           "sensors_minus": "Sensoren (Minus-Rechnung)",
           "min_value": "Minimalwert (Plausibilitaetsgrenze)",
           "max_value": "Maximalwert (Plausibilitaetsgrenze)",
           "state_class": "Statistik-Klasse (state_class)"
+        }
+      },
+      "preview": {
+        "title": "Erweiterter Kombinationssensor (+-) - Vorschau",
+        "description": "Pruefe die Auswahl:\n\n{preview}",
+        "data": {
+          "confirm": "Auswahl speichern"
         }
       }
     },
@@ -43,13 +50,20 @@
       },
       "sensors": {
         "title": "Kombinationssensor bearbeiten - Schritt 2",
-        "description": "Referenz: **{reference}**. Beide Listen sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft.",
+        "description": "Referenz: **{reference}**. Plus- und Minus-Liste sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft.\n\n{preview}",
         "data": {
           "sensors_plus": "Sensoren (Plus-Rechnung)",
           "sensors_minus": "Sensoren (Minus-Rechnung)",
           "min_value": "Minimalwert (Plausibilitaetsgrenze)",
           "max_value": "Maximalwert (Plausibilitaetsgrenze)",
           "state_class": "Statistik-Klasse (state_class)"
+        }
+      },
+      "preview": {
+        "title": "Kombinationssensor bearbeiten - Vorschau",
+        "description": "Pruefe die Auswahl:\n\n{preview}",
+        "data": {
+          "confirm": "Aenderungen speichern"
         }
       }
     },

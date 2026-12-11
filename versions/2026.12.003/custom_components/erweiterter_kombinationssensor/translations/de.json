@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Erweiterter Kombinationssensor (+-) - Schritt 1",
+        "description": "Waehle einen Namen und den **ersten Sensor**. Er bestimmt Einheit und Sensorklasse; im naechsten Schritt sind nur noch passende Sensoren auswaehlbar.",
+        "data": {
+          "name": "Name des Helfers",
+          "first_sensor": "Erster Sensor (Referenz)"
+        }
+      },
+      "sensors": {
+        "title": "Erweiterter Kombinationssensor (+-) - Schritt 2",
+        "description": "Referenz: **{reference}**. Plus- und Minus-Liste sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft. Werte ausserhalb der Grenzen werden nicht aufgezeichnet.",
+        "data": {
+          "sensors_plus": "Sensoren (Plus-Rechnung)",
+          "sensors_minus": "Sensoren (Minus-Rechnung)",
+          "min_value": "Minimalwert (Plausibilitaetsgrenze)",
+          "max_value": "Maximalwert (Plausibilitaetsgrenze)",
+          "state_class": "Statistik-Klasse (state_class)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen angeben.",
+      "no_sensors": "Bitte mindestens einen Sensor auswaehlen.",
+      "reference_unavailable": "Der Sensor {reference} ist nicht verfuegbar oder liefert noch keinen Wert.",
+      "min_greater_than_max": "Der Minimalwert muss kleiner als der Maximalwert sein.",
+      "duplicate_sensor": "Diese Sensoren stehen gleichzeitig in Plus- und Minus-Liste: {entities}",
+      "self_reference": "Der Helfer kann sich nicht selbst als Sensor verwenden.",
+      "unit_mismatch": "Diese Sensoren passen nicht zur Referenz {reference} (Einheit {unit}): {entities}"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kombinationssensor bearbeiten - Schritt 1",
+        "description": "Aktuelle Referenz: {reference}. Ein anderer erster Sensor aendert Einheit und Sensorklasse; die Listen werden im naechsten Schritt neu gefiltert.",
+        "data": {
+          "name": "Name des Helfers",
+          "first_sensor": "Erster Sensor (Referenz)"
+        }
+      },
+      "sensors": {
+        "title": "Kombinationssensor bearbeiten - Schritt 2",
+        "description": "Referenz: **{reference}**. Beide Listen sind auf dieselbe Sensorklasse gefiltert; die Einheit wird beim Speichern geprueft.",
+        "data": {
+          "sensors_plus": "Sensoren (Plus-Rechnung)",
+          "sensors_minus": "Sensoren (Minus-Rechnung)",
+          "min_value": "Minimalwert (Plausibilitaetsgrenze)",
+          "max_value": "Maximalwert (Plausibilitaetsgrenze)",
+          "state_class": "Statistik-Klasse (state_class)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen angeben.",
+      "no_sensors": "Bitte mindestens einen Sensor auswaehlen.",
+      "reference_unavailable": "Der Sensor {reference} ist nicht verfuegbar oder liefert noch keinen Wert.",
+      "min_greater_than_max": "Der Minimalwert muss kleiner als der Maximalwert sein.",
+      "duplicate_sensor": "Diese Sensoren stehen gleichzeitig in Plus- und Minus-Liste: {entities}",
+      "self_reference": "Der Helfer kann sich nicht selbst als Sensor verwenden.",
+      "unit_mismatch": "Diese Sensoren passen nicht zur Referenz {reference} (Einheit {unit}): {entities}"
+    }
+  }
+}

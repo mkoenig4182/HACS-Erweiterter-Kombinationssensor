@@ -260,6 +260,62 @@ out = lists(
 )
 check("Schema min_value float", out[const.CONF_MIN_VALUE], -5.0)
 
+# --- Rechenkern und Vorschau ---
+calc = importlib.import_module("erweiterter_kombinationssensor.calculation")
+hass2 = make_hass(
+    {
+        "sensor.ref": st(10),
+        "sensor.a": st(5),
+        "sensor.b": st(3),
+        "sensor.bad": st(99999),
+        "sensor.w": st(7, unit="W", device_class="power"),
+        "sensor.off": SimpleNamespace(state="unavailable", attributes={}),
+    }
+)
+res = calc.calculate(
+    hass2,
+    ["sensor.ref", "sensor.a", "sensor.bad"],
+    ["sensor.b"],
+    -100.0,
+    100.0,
+    "kWh",
+)
+check("Rechenkern Summe", res.total, 12.0)
+check("Rechenkern usable", res.usable, 3)
+check("Rechenkern ausgeschlossen", res.excluded, ["sensor.bad"])
+check(
+    "Rechenkern Status",
+    [entry.status for entry in res.entries],
+    ["ok", "ok", "excluded", "ok"],
+)
+
+preview = calc.format_preview(hass2, res, "kWh")
+check("Vorschau enthaelt Summe", "Summe: 12 kWh" in preview, True)
+check("Vorschau enthaelt Ausschluss", "wird nicht aufgezeichnet" in preview, True)
+
+res_unit = calc.calculate(hass2, ["sensor.ref", "sensor.w"], [], -100.0, 100.0, "kWh")
+check(
+    "Rechenkern Einheitenmix",
+    [entry.status for entry in res_unit.entries],
+    ["ok", "unit_mismatch"],
+)
+check("Rechenkern Einheitenmix Summe", res_unit.total, 10.0)
+
+res_unknown = calc.calculate(hass2, ["sensor.off"], [], -100.0, 100.0, "kWh")
+check("Rechenkern unknown", res_unknown.total, None)
+check(
+    "Vorschau ohne Wert",
+    "nicht verfuegbar" in calc.format_preview(hass2, res_unknown, "kWh"),
+    True,
+)
+
+check(
+    "Vorschau leer",
+    calc.format_preview(hass2, calc.CalculationResult(total=None), "kWh"),
+    "Keine Sensoren ausgewaehlt.",
+)
+check("Zahlformat", calc.format_number(12.5), "12,5")
+
 flow_mod.ErweiterterKombinationssensorOptionsFlow()
 print("\nErgebnis:", "ALLES OK" if all(results) else f"{results.count(False)} FEHLER")
 sys.exit(0 if all(results) else 1)

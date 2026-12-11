@@ -11,13 +11,20 @@
       },
       "sensors": {
         "title": "Erweiterter Kombinationssensor (+-) - step 2",
-        "description": "Reference: **{reference}**. Both lists are filtered to the same device class; the unit is verified when saving. Values outside the limits are not recorded.",
+        "description": "Reference: **{reference}**. Both lists are filtered to the same device class; the unit is verified when saving.\n\n{preview}",
         "data": {
           "sensors_plus": "Sensors (plus)",
           "sensors_minus": "Sensors (minus)",
           "min_value": "Minimum value (plausibility limit)",
           "max_value": "Maximum value (plausibility limit)",
           "state_class": "Statistics class (state_class)"
+        }
+      },
+      "preview": {
+        "title": "Erweiterter Kombinationssensor (+-) - preview",
+        "description": "Check your selection:\n\n{preview}",
+        "data": {
+          "confirm": "Save selection"
         }
       }
     },
@@ -43,13 +50,20 @@
       },
       "sensors": {
         "title": "Edit combination sensor - step 2",
-        "description": "Reference: **{reference}**. Both lists are filtered to the same device class; the unit is verified when saving.",
+        "description": "Reference: **{reference}**. Both lists are filtered to the same device class; the unit is verified when saving.\n\n{preview}",
         "data": {
           "sensors_plus": "Sensors (plus)",
           "sensors_minus": "Sensors (minus)",
           "min_value": "Minimum value (plausibility limit)",
           "max_value": "Maximum value (plausibility limit)",
           "state_class": "Statistics class (state_class)"
+        }
+      },
+      "preview": {
+        "title": "Edit combination sensor - preview",
+        "description": "Check your selection:\n\n{preview}",
+        "data": {
+          "confirm": "Save changes"
         }
       }
     },
