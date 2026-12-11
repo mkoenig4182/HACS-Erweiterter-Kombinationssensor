@@ -6,6 +6,7 @@ PLATFORMS = ["sensor"]
 NAME = "Erweiterter Kombinationssensor (+-)"
 
 CONF_NAME = "name"
+CONF_FIRST_SENSOR = "first_sensor"
 CONF_REFERENCE_SENSOR = "reference_sensor"
 CONF_SENSORS_PLUS = "sensors_plus"
 CONF_SENSORS_MINUS = "sensors_minus"
@@ -40,4 +41,4 @@ STATE_CLASS_OPTIONS = [
     },
 ]
 
-CONFIG_ENTRY_VERSION = 3
+CONFIG_ENTRY_VERSION = 4

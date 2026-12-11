@@ -13,11 +13,11 @@ Ein mächtiger, über die Benutzeroberfläche (UI) gesteuerter Helfer für Home 
 ## Funktionen (Deutsch)
 
 * **Dynamische Plus/Minus-Listen:** Beliebig viele Sensoren addieren, beliebig viele abziehen.
-* **Referenz automatisch:** Der **erste Sensor der Plus-Liste** bestimmt Einheit und Sensorklasse (bei leerer Plus-Liste der erste Minus-Sensor). Alle anderen Sensoren müssen dazu passen, sonst lehnt das Formular das Speichern ab – kein Einheitenmix (Wh + kWh).
+* **Automatischer Filter:** Schritt 1 wählt den **ersten Sensor** – er bestimmt Einheit und Sensorklasse. In Schritt 2 sind Plus- und Minus-Liste auf genau diese Sensorklasse gefiltert (ein W-Sensor blendet kWh-Entitäten aus); die Einheit wird beim Speichern zusätzlich geprüft.
 * **Plausibilitätsgrenzen:** Globales Minimum und Maximum für **Eingangswerte**. Werte außerhalb werden nicht aufgezeichnet (tragen 0 bei, werden als `excluded_entities` ausgewiesen). Das Ergebnis selbst wird nicht gekappt.
 * **Energie-Dashboard:** `device_class`, `unit_of_measurement` und `state_class` (Standard `total`) werden übernommen, damit die Entität in Langzeitstatistiken und im Energie-Dashboard nutzbar ist.
 * **Nachträglich editierbar:** Name, Sensoren, Grenzen und Statistik-Klasse lassen sich jederzeit über „Konfigurieren" ändern; die aktuelle Referenz wird im Dialog angezeigt.
-* **100 % UI:** Keine `configuration.yaml` nötig.
+* **100 % UI:** Keine `configuration.yaml` nötig – zwei Schritte beim Anlegen, zwei beim Bearbeiten.
 
 ### Verhalten im Detail
 
@@ -40,7 +40,7 @@ Ein mächtiger, über die Benutzeroberfläche (UI) gesteuerter Helfer für Home 
 
 1. **Einstellungen** ➔ **Geräte & Dienste** ➔ **Helfer**.
 2. **Helfer erstellen** ➔ **Erweiterter Kombinationssensor (+-)**.
-3. Name, Plus-Sensoren (der erste = Referenz), Minus-Sensoren und Grenzen eintragen.
+3. Schritt 1: Name + ersten Sensor wählen. Schritt 2: Plus-/Minus-Sensoren (bereits gefiltert) und Grenzwerte eintragen.
 
 Voraussetzung: Home Assistant **2024.11** oder neuer.
 
@@ -49,7 +49,7 @@ Voraussetzung: Home Assistant **2024.11** oder neuer.
 ## Features (English)
 
 * **Dynamic plus/minus lists:** Add and subtract as many sensors as you like.
-* **Automatic reference:** The **first plus sensor** defines unit and device class (or the first minus sensor when no plus sensors are set). All other sensors must match it, otherwise saving is rejected – no mixed units (Wh + kWh).
+* **Automatic filter:** Step 1 picks the **first sensor**, which defines unit and device class. Step 2 filters both the plus and minus list to that device class (a power sensor hides kWh entities); the unit is verified when saving.
 * **Plausibility limits:** Global min/max for **input values**. Values outside are not recorded (they contribute 0 and are listed in `excluded_entities`). The result itself is not clamped.
 * **Energy dashboard:** `device_class`, `unit_of_measurement` and `state_class` (default `total`) are inherited, so the entity works in long-term statistics and the energy dashboard.
 * **Editable later:** name, sensors, limits and statistics class can be changed at any time via "Configure"; the dialog shows the current reference.

@@ -2,6 +2,14 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.003
+
+* **Zweistufiger Flow mit echtem Filter:** Schritt 1 waehlt Name + ersten Sensor, Schritt 2 zeigt Plus- und Minus-Liste gefiltert auf dessen Sensorklasse (`device_class`) - ein W-Sensor blendet kWh-Entitaeten aus.
+* Der erste Sensor wird in beiden Listen ausgeschlossen (kein Doppel-Eintrag) und bleibt automatisch erster Plus-Sensor.
+* Einheitenpruefung beim Speichern bleibt zusaetzlich aktiv (faengt z. B. Wh vs. kWh innerhalb derselben Sensorklasse).
+* Options-Flow ebenfalls zweistufig: Wechsel des ersten Sensors filtert die Listen neu, nicht mehr passende Sensoren werden entfernt.
+* Schema-Version 4 (Migration ohne Datenverlust).
+
 ## 2026.12.002
 
 * **Kein Referenzsensor-Feld mehr:** Der erste Sensor der Plus-Liste bestimmt Einheit und Sensorklasse. Ist die Plus-Liste leer, gilt der erste Minus-Sensor als Referenz.

@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Erweiterter Kombinationssensor (+-)",
+        "description": "Add the plus sensors first: the **first** sensor of that list defines unit and device class for all other sensors. If the plus list is empty, the first minus sensor is used as reference. All sensors must share the same unit and device class.",
+        "data": {
+          "name": "Name of the helper",
+          "sensors_plus": "Sensors (plus) - first sensor = reference",
+          "sensors_minus": "Sensors (minus)",
+          "min_value": "Minimum value (plausibility limit)",
+          "max_value": "Maximum value (plausibility limit)",
+          "state_class": "Statistics class (state_class)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Please enter a name.",
+      "no_sensors": "Please select at least one sensor.",
+      "reference_unavailable": "The reference sensor {reference} is unavailable or has no value yet.",
+      "min_greater_than_max": "The minimum value must be lower than the maximum value.",
+      "duplicate_sensor": "These sensors are in the plus and minus list at the same time: {entities}",
+      "self_reference": "The helper cannot use itself as a sensor.",
+      "unit_mismatch": "These sensors do not match the reference {reference} (unit {unit}): {entities}"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Edit combination sensor",
+        "description": "Current reference: {reference}. It is defined by the first plus sensor (or the first minus sensor when no plus sensors are set) and defines unit and device class.",
+        "data": {
+          "name": "Name of the helper",
+          "sensors_plus": "Sensors (plus) - first sensor = reference",
+          "sensors_minus": "Sensors (minus)",
+          "min_value": "Minimum value (plausibility limit)",
+          "max_value": "Maximum value (plausibility limit)",
+          "state_class": "Statistics class (state_class)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Please enter a name.",
+      "no_sensors": "Please select at least one sensor.",
+      "reference_unavailable": "The reference sensor {reference} is unavailable or has no value yet.",
+      "min_greater_than_max": "The minimum value must be lower than the maximum value.",
+      "duplicate_sensor": "These sensors are in the plus and minus list at the same time: {entities}",
+      "self_reference": "The helper cannot use itself as a sensor.",
+      "unit_mismatch": "These sensors do not match the reference {reference} (unit {unit}): {entities}"
+    }
+  }
+}

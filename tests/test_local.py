@@ -208,11 +208,49 @@ check("Referenz nicht verfuegbar", errors.get("base"), "reference_unavailable")
 _, errors, _ = flow_mod._build_settings(hass, user_input, own_entity_id="sensor.a")
 check("Selbstreferenz erkannt", errors.get("base"), "self_reference")
 
-# Schema validieren
-schema = flow_mod._settings_schema()
-out = schema(
+# Schema und Filter pruefen
+first_schema = flow_mod._first_step_schema()
+check(
+    "Schritt 1 Felder",
+    sorted(first_schema.schema),
+    sorted(
+        [
+            flow_mod.vol.Required(const.CONF_NAME),
+            flow_mod.vol.Required(const.CONF_FIRST_SENSOR),
+        ]
+    ),
+)
+
+lists = flow_mod._lists_schema(
+    "power",
     {
-        const.CONF_NAME: "X",
+        const.CONF_SENSORS_PLUS: ["sensor.a", "sensor.ref"],
+        const.CONF_SENSORS_MINUS: ["sensor.b"],
+        const.CONF_MIN_VALUE: "-5",
+        const.CONF_MAX_VALUE: 50,
+        const.CONF_STATE_CLASS: "total",
+    },
+    None,
+    "sensor.ref",
+)
+
+
+def selector_config(schema, key_name):
+    for key, value in schema.schema.items():
+        if getattr(key, "schema", None) == key_name:
+            return value.config
+    raise AssertionError(key_name)
+
+
+plus_cfg = selector_config(lists, const.CONF_SENSORS_PLUS)
+minus_cfg = selector_config(lists, const.CONF_SENSORS_MINUS)
+check("Plus-Filter Sensorklasse", plus_cfg.get("device_class"), ["power"])
+check("Minus-Filter Sensorklasse", minus_cfg.get("device_class"), ["power"])
+check("Erster Sensor ausgeschlossen", plus_cfg.get("exclude_entities"), ["sensor.ref"])
+check("Minus schliesst ersten aus", minus_cfg.get("exclude_entities"), ["sensor.ref"])
+
+out = lists(
+    {
         const.CONF_SENSORS_PLUS: ["sensor.a"],
         const.CONF_SENSORS_MINUS: [],
         const.CONF_MIN_VALUE: "-5",
@@ -221,7 +259,6 @@ out = schema(
     }
 )
 check("Schema min_value float", out[const.CONF_MIN_VALUE], -5.0)
-check("Schema Felder", sorted(out), sorted(schema.schema))
 
 flow_mod.ErweiterterKombinationssensorOptionsFlow()
 print("\nErgebnis:", "ALLES OK" if all(results) else f"{results.count(False)} FEHLER")

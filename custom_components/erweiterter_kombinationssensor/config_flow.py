@@ -23,6 +23,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_DEVICE_CLASS,
+    CONF_FIRST_SENSOR,
     CONF_MAX_VALUE,
     CONF_MIN_VALUE,
     CONF_NAME,
@@ -76,33 +77,75 @@ def derive_reference(settings: dict[str, Any]) -> str | None:
     return minus[0] if minus else None
 
 
-def _sensor_selector(exclude: list[str] | None = None) -> selector.EntitySelector:
-    """Freie Sensor-Auswahl (kein Filter, damit die Referenz wechseln kann)."""
-    config: dict[str, Any] = {"domain": "sensor", "multiple": True}
+def _first_sensor_selector(exclude: list[str] | None = None) -> selector.EntitySelector:
+    """Einzelauswahl des ersten Sensors (bestimmt Sensorklasse und Einheit)."""
+    config: dict[str, Any] = {"domain": "sensor"}
     if exclude:
         config["exclude_entities"] = exclude
     return selector.EntitySelector(selector.EntitySelectorConfig(**config))
 
 
-def _settings_schema(
+def _list_selector(
+    device_class: Any, exclude: list[str] | None = None
+) -> selector.EntitySelector:
+    """Mehrfachauswahl, gefiltert nach der Sensorklasse der Referenz."""
+    config: dict[str, Any] = {"domain": "sensor", "multiple": True}
+    if device_class:
+        config["device_class"] = device_class
+    if exclude:
+        config["exclude_entities"] = exclude
+    return selector.EntitySelector(selector.EntitySelectorConfig(**config))
+
+
+def _first_step_schema(
     defaults: dict[str, Any] | None = None,
     exclude: list[str] | None = None,
 ) -> vol.Schema:
-    """Formular fuer Name, Sensoren und Grenzwerte."""
+    """Schritt 1: Name und erster Sensor."""
     defaults = defaults or {}
     return vol.Schema(
         {
             vol.Required(
                 CONF_NAME, default=str(defaults.get(CONF_NAME) or "")
             ): selector.TextSelector(),
-            vol.Optional(
-                CONF_SENSORS_PLUS,
-                default=_as_list(defaults.get(CONF_SENSORS_PLUS)),
-            ): _sensor_selector(exclude),
-            vol.Optional(
-                CONF_SENSORS_MINUS,
-                default=_as_list(defaults.get(CONF_SENSORS_MINUS)),
-            ): _sensor_selector(exclude),
+            vol.Required(
+                CONF_FIRST_SENSOR,
+                default=defaults.get(CONF_REFERENCE_SENSOR) or vol.UNDEFINED,
+            ): _first_sensor_selector(exclude),
+        }
+    )
+
+
+def _lists_schema(
+    device_class: Any,
+    defaults: dict[str, Any] | None = None,
+    exclude: list[str] | None = None,
+    first_sensor: str | None = None,
+) -> vol.Schema:
+    """Schritt 2: Plus-/Minus-Listen, gefiltert nach der Sensorklasse."""
+    defaults = defaults or {}
+    excluded = [*(exclude or [])]
+    if first_sensor and first_sensor not in excluded:
+        excluded.append(first_sensor)
+    plus = [
+        item
+        for item in _as_list(defaults.get(CONF_SENSORS_PLUS))
+        if item != first_sensor
+    ]
+    minus = [
+        item
+        for item in _as_list(defaults.get(CONF_SENSORS_MINUS))
+        if item != first_sensor
+    ]
+
+    return vol.Schema(
+        {
+            vol.Optional(CONF_SENSORS_PLUS, default=plus): _list_selector(
+                device_class, excluded
+            ),
+            vol.Optional(CONF_SENSORS_MINUS, default=minus): _list_selector(
+                device_class, excluded
+            ),
             vol.Optional(
                 CONF_MIN_VALUE,
                 default=_as_float(defaults.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
@@ -122,6 +165,18 @@ def _settings_schema(
             ),
         }
     )
+
+
+def _filter_matching(
+    hass: HomeAssistant, entity_ids: list[str], unit: Any, device_class: Any
+) -> list[str]:
+    """Behalte nur Sensoren, die zu Einheit und Sensorklasse passen."""
+    result: list[str] = []
+    for entity_id in entity_ids:
+        attributes = _sensor_attributes(hass, entity_id)
+        if attributes is None or attributes == (unit, device_class):
+            result.append(entity_id)
+    return result
 
 
 def _build_settings(
@@ -215,26 +270,78 @@ def _build_settings(
 class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
     """Erstellung des Helfers."""
 
-    VERSION = 3
+    VERSION = 4
+
+    def __init__(self) -> None:
+        """Initialise the flow."""
+        self._name = ""
+        self._first_sensor = ""
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Name, Sensoren und Grenzwerte erfassen."""
+        """Schritt 1: Name und erster Sensor (bestimmt Einheit und Sensorklasse)."""
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
+
         if user_input is not None:
-            settings, errors, placeholders = _build_settings(self.hass, user_input)
+            name = str(user_input.get(CONF_NAME) or "").strip()
+            first_sensor = str(user_input.get(CONF_FIRST_SENSOR) or "")
+
+            if not name:
+                errors["base"] = "name_required"
+            elif _sensor_attributes(self.hass, first_sensor) is None:
+                errors["base"] = "reference_unavailable"
+                placeholders["reference"] = first_sensor
+            else:
+                self._name = name
+                self._first_sensor = first_sensor
+                return await self.async_step_sensors()
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_first_step_schema(user_input),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    async def async_step_sensors(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Schritt 2: Weitere Sensoren, gefiltert nach dem ersten Sensor."""
+        attributes = _sensor_attributes(self.hass, self._first_sensor)
+        device_class = attributes[1] if attributes else None
+
+        if user_input is not None:
+            merged = {
+                **user_input,
+                CONF_NAME: self._name,
+                CONF_SENSORS_PLUS: [
+                    self._first_sensor,
+                    *_as_list(user_input.get(CONF_SENSORS_PLUS)),
+                ],
+            }
+            settings, errors, placeholders = _build_settings(self.hass, merged)
             if not errors:
                 return self.async_create_entry(title=settings[CONF_NAME], data=settings)
+            placeholders.setdefault("reference", self._first_sensor)
             return self.async_show_form(
-                step_id="user",
-                data_schema=_settings_schema(user_input),
+                step_id="sensors",
+                data_schema=_lists_schema(
+                    device_class, user_input, first_sensor=self._first_sensor
+                ),
                 errors=errors,
                 description_placeholders=placeholders,
             )
 
         return self.async_show_form(
-            step_id="user",
-            data_schema=_settings_schema(),
+            step_id="sensors",
+            data_schema=_lists_schema(
+                device_class,
+                defaults={CONF_REFERENCE_SENSOR: self._first_sensor},
+                first_sensor=self._first_sensor,
+            ),
+            description_placeholders={"reference": self._first_sensor},
         )
 
     @staticmethod
@@ -245,7 +352,7 @@ class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
-    """Bearbeiten eines bestehenden Helfers."""
+    """Bearbeiten eines bestehenden Helfers (zwei Schritte)."""
 
     def _current_settings(self) -> dict[str, Any]:
         """Merge stored data and options (options win)."""
@@ -261,22 +368,111 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
             "sensor", DOMAIN, self.config_entry.entry_id
         )
 
-    def _placeholders(self, current: dict[str, Any]) -> dict[str, str]:
-        """Zeigt die aktuell gueltige Referenz im Formular an."""
-        reference = derive_reference(current) or "—"
-        return {"reference": reference}
-
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Einstellungen anzeigen und speichern."""
+        """Schritt 1: Name und erster Sensor aendern."""
         current = self._current_settings()
         own_entity_id = self._own_entity_id()
         exclude = [own_entity_id] if own_entity_id else None
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
 
         if user_input is not None:
+            name = str(user_input.get(CONF_NAME) or "").strip()
+            first_sensor = str(user_input.get(CONF_FIRST_SENSOR) or "")
+            attributes = _sensor_attributes(self.hass, first_sensor)
+            unchanged_reference = first_sensor == str(
+                current.get(CONF_REFERENCE_SENSOR) or derive_reference(current) or ""
+            )
+
+            if not name:
+                errors["base"] = "name_required"
+            elif attributes is None and not (
+                unchanged_reference
+                and (
+                    current.get(CONF_UNIT_OF_MEASUREMENT) is not None
+                    or current.get(CONF_DEVICE_CLASS) is not None
+                )
+            ):
+                errors["base"] = "reference_unavailable"
+                placeholders["reference"] = first_sensor
+            else:
+                self._name = name
+                self._first_sensor = first_sensor
+                return await self.async_step_sensors()
+
+            placeholders.setdefault("reference", derive_reference(current) or "—")
+
+        defaults = {
+            CONF_NAME: str(
+                (user_input or {}).get(CONF_NAME) or current.get(CONF_NAME) or ""
+            ),
+            CONF_REFERENCE_SENSOR: str(
+                (user_input or {}).get(CONF_FIRST_SENSOR)
+                or derive_reference(current)
+                or ""
+            ),
+        }
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=_first_step_schema(defaults, exclude),
+            errors=errors,
+            description_placeholders={
+                "reference": derive_reference(current) or "—",
+                **placeholders,
+            },
+        )
+
+    async def async_step_sensors(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Schritt 2: Listen neu gefiltert nach dem ersten Sensor."""
+        current = self._current_settings()
+        own_entity_id = self._own_entity_id()
+        exclude = [own_entity_id] if own_entity_id else []
+
+        attributes = _sensor_attributes(self.hass, self._first_sensor)
+        if attributes is not None:
+            unit, device_class = attributes
+        else:
+            unit = current.get(CONF_UNIT_OF_MEASUREMENT)
+            device_class = current.get(CONF_DEVICE_CLASS)
+
+        # Nicht mehr passende Sensoren werden verworfen.
+        plus = _filter_matching(
+            self.hass,
+            [
+                item
+                for item in _as_list(current.get(CONF_SENSORS_PLUS))
+                if item != self._first_sensor
+            ],
+            unit,
+            device_class,
+        )
+        minus = _filter_matching(
+            self.hass,
+            [
+                item
+                for item in _as_list(current.get(CONF_SENSORS_MINUS))
+                if item != self._first_sensor
+            ],
+            unit,
+            device_class,
+        )
+
+        if user_input is not None:
+            merged = {
+                **user_input,
+                CONF_NAME: self._name,
+                CONF_SENSORS_PLUS: [
+                    self._first_sensor,
+                    *_as_list(user_input.get(CONF_SENSORS_PLUS)),
+                ],
+            }
             settings, errors, placeholders = _build_settings(
-                self.hass, user_input, existing=current, own_entity_id=own_entity_id
+                self.hass, merged, existing=current, own_entity_id=own_entity_id
             )
             if not errors:
                 self.hass.config_entries.async_update_entry(
@@ -284,16 +480,27 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
                 )
                 return self.async_create_entry(title="", data=settings)
 
-            placeholders = {**self._placeholders(current), **placeholders}
+            placeholders.setdefault("reference", self._first_sensor)
             return self.async_show_form(
-                step_id="init",
-                data_schema=_settings_schema(user_input, exclude),
+                step_id="sensors",
+                data_schema=_lists_schema(
+                    device_class, user_input, exclude, self._first_sensor
+                ),
                 errors=errors,
                 description_placeholders=placeholders,
             )
 
         return self.async_show_form(
-            step_id="init",
-            data_schema=_settings_schema(current, exclude),
-            description_placeholders=self._placeholders(current),
+            step_id="sensors",
+            data_schema=_lists_schema(
+                device_class,
+                {
+                    **current,
+                    CONF_SENSORS_PLUS: plus,
+                    CONF_SENSORS_MINUS: minus,
+                },
+                exclude,
+                self._first_sensor,
+            ),
+            description_placeholders={"reference": self._first_sensor},
         )
