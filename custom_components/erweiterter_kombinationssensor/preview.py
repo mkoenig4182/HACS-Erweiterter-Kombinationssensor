@@ -18,7 +18,7 @@ from homeassistant.const import (
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .calculation import STATUS_UNIT_MISMATCH, calculate
+from .calculation import STATUS_UNIT_MISMATCH, calculate, format_overview
 from .const import (
     CONF_MAX_VALUE,
     CONF_MIN_VALUE,
@@ -76,6 +76,14 @@ def async_clear_context(hass: HomeAssistant, flow_id: str) -> None:
     contexts.pop(flow_id, None)
 
 
+def _unit_of(hass: HomeAssistant, entity_id: str) -> Any:
+    """Einheit eines Sensors (None, wenn nicht ermittelbar)."""
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None:
+        return None
+    return state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+
+
 def _state_text(value: float | None) -> str:
     """Zustand als Zahl (Punkt als Dezimaltrenner, max. 4 Nachkommastellen)."""
     if value is None:
@@ -88,7 +96,8 @@ def _build_preview(
     hass: HomeAssistant, context: dict[str, Any], user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Erzeuge die Vorschau fuer die aktuellen Formulardaten."""
-    reference = str(context.get("reference") or "")
+    # Der im Formular gewaehlte erste Sensor hat Vorrang; sonst der Kontext.
+    reference = str(user_input.get("first_sensor") or context.get("reference") or "")
     plus = list(
         dict.fromkeys(
             [reference, *_as_list(user_input.get(CONF_SENSORS_PLUS))]
@@ -102,7 +111,7 @@ def _build_preview(
         if item not in plus
     ]
 
-    unit = context.get("unit")
+    unit = _unit_of(hass, reference) or context.get("unit")
     min_value = _as_float(user_input.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE)
     max_value = _as_float(user_input.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE)
 
@@ -138,6 +147,8 @@ def _build_preview(
         attributes[ATTR_UNIT_OF_MEASUREMENT] = unit
     if context.get("device_class"):
         attributes[ATTR_DEVICE_CLASS] = context["device_class"]
+
+    attributes["sensor_overview"] = format_overview(hass, result, unit)
 
     return {
         "state": _state_text(0.0 if not result.entries else result.total),

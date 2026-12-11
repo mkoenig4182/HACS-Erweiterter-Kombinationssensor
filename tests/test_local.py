@@ -142,7 +142,8 @@ hass = make_hass(states)
 
 user_input = {
     const.CONF_NAME: "Test",
-    const.CONF_SENSORS_PLUS: ["sensor.ref", "sensor.a"],
+    const.CONF_FIRST_SENSOR: "sensor.ref",
+    const.CONF_SENSORS_PLUS: ["sensor.a"],
     const.CONF_SENSORS_MINUS: ["sensor.b"],
     const.CONF_MIN_VALUE: -100.0,
     const.CONF_MAX_VALUE: 100.0,
@@ -151,30 +152,39 @@ user_input = {
 settings, errors, _ = flow_mod._build_settings(hass, user_input)
 check("gueltig: keine Fehler", errors, {})
 check(
-    "gueltig: Referenz = erster Plus-Sensor",
+    "gueltig: Referenz aus Feld",
     settings[const.CONF_REFERENCE_SENSOR],
     "sensor.ref",
 )
 check("gueltig: Einheit gespeichert", settings[const.CONF_UNIT_OF_MEASUREMENT], "kWh")
 check("gueltig: device_class gespeichert", settings[const.CONF_DEVICE_CLASS], "energy")
 
-# Ohne Referenzfeld: erster Plus-Sensor bestimmt die Referenz
-settings, errors, _ = flow_mod._build_settings(
-    hass, dict(user_input, **{const.CONF_SENSORS_PLUS: ["sensor.a", "sensor.ref"]})
-)
-check("Referenz folgt Reihenfolge", settings[const.CONF_REFERENCE_SENSOR], "sensor.a")
-
-# Minus-only: erster Minus-Sensor wird Referenz
+# Referenzwechsel: neuer erster Sensor bestimmt Einheit und Sensorklasse
 settings, errors, _ = flow_mod._build_settings(
     hass,
     dict(
         user_input,
-        **{const.CONF_SENSORS_PLUS: [], const.CONF_SENSORS_MINUS: ["sensor.b"]},
+        **{
+            const.CONF_FIRST_SENSOR: "sensor.w",
+            const.CONF_SENSORS_PLUS: [],
+            const.CONF_SENSORS_MINUS: [],
+        },
     ),
 )
-check("Minus-only erlaubt", errors, {})
-check("Minus-only Referenz", settings[const.CONF_REFERENCE_SENSOR], "sensor.b")
-check("Minus-only Plus-Liste leer", settings[const.CONF_SENSORS_PLUS], [])
+check("Referenzwechsel erlaubt", errors, {})
+check("Referenzwechsel Einheit", settings[const.CONF_UNIT_OF_MEASUREMENT], "W")
+check("Referenzwechsel Sensorklasse", settings[const.CONF_DEVICE_CLASS], "power")
+
+# Nur mit erster Referenz, ohne weitere Sensoren
+settings, errors, _ = flow_mod._build_settings(
+    hass,
+    dict(
+        user_input,
+        **{const.CONF_SENSORS_PLUS: [], const.CONF_SENSORS_MINUS: []},
+    ),
+)
+check("nur Referenz erlaubt", errors, {})
+check("nur Referenz gespeichert", settings[const.CONF_SENSORS_PLUS], ["sensor.ref"])
 
 _, errors, _ = flow_mod._build_settings(
     hass, dict(user_input, **{const.CONF_SENSORS_PLUS: ["sensor.ref", "sensor.w"]})
@@ -199,34 +209,30 @@ check("leerer Name erkannt", errors.get("base"), "name_required")
 
 _, errors, _ = flow_mod._build_settings(
     hass,
-    dict(user_input, **{const.CONF_SENSORS_PLUS: [], const.CONF_SENSORS_MINUS: []}),
+    dict(
+        user_input,
+        **{
+            const.CONF_FIRST_SENSOR: "",
+            const.CONF_SENSORS_PLUS: [],
+            const.CONF_SENSORS_MINUS: [],
+        },
+    ),
 )
 check("kein Sensor erkannt", errors.get("base"), "no_sensors")
 
 _, errors, _ = flow_mod._build_settings(
-    hass, dict(user_input, **{const.CONF_SENSORS_PLUS: ["sensor.weg"]})
+    hass, dict(user_input, **{const.CONF_FIRST_SENSOR: "sensor.weg"})
 )
 check("Referenz nicht verfuegbar", errors.get("base"), "reference_unavailable")
 
 _, errors, _ = flow_mod._build_settings(hass, user_input, own_entity_id="sensor.a")
 check("Selbstreferenz erkannt", errors.get("base"), "self_reference")
 
-# Schema und Filter pruefen
-first_schema = flow_mod._first_step_schema()
-check(
-    "Schritt 1 Felder",
-    sorted(first_schema.schema),
-    sorted(
-        [
-            flow_mod.vol.Required(const.CONF_NAME),
-            flow_mod.vol.Required(const.CONF_FIRST_SENSOR),
-        ]
-    ),
-)
-
-lists = flow_mod._lists_schema(
+# Ein Formular: alle Felder auf einer Seite
+form = flow_mod._form_schema(
     "power",
     {
+        const.CONF_NAME: "Summe",
         const.CONF_SENSORS_PLUS: ["sensor.a", "sensor.ref"],
         const.CONF_SENSORS_MINUS: ["sensor.b"],
         const.CONF_MIN_VALUE: "-5",
@@ -237,31 +243,107 @@ lists = flow_mod._lists_schema(
     "sensor.ref",
 )
 
+form_fields = [key.schema for key in form.schema]
+check(
+    "Formularfelder",
+    form_fields,
+    [
+        const.CONF_NAME,
+        const.CONF_FIRST_SENSOR,
+        const.CONF_SENSORS_PLUS,
+        const.CONF_SENSORS_MINUS,
+        const.CONF_MIN_VALUE,
+        const.CONF_MAX_VALUE,
+        const.CONF_STATE_CLASS,
+        const.CONF_OVERVIEW,
+    ],
+)
+check("Kein separates Schritt-1-Schema", hasattr(flow_mod, "_first_step_schema"), False)
+check("Kein separates Listen-Schema", hasattr(flow_mod, "_lists_schema"), False)
+
 
 def selector_config(schema, key_name):
+    """Selector-Config eines Feldes; entpackt vol.Any(vol.Equal(""), Selector)."""
     for key, value in schema.schema.items():
-        if getattr(key, "schema", None) == key_name:
-            return value.config
+        if getattr(key, "schema", None) != key_name:
+            continue
+        while isinstance(value, flow_mod.vol.Any):
+            value = value.validators[1]
+        return value.config
     raise AssertionError(key_name)
 
 
-plus_cfg = selector_config(lists, const.CONF_SENSORS_PLUS)
-minus_cfg = selector_config(lists, const.CONF_SENSORS_MINUS)
+plus_cfg = selector_config(form, const.CONF_SENSORS_PLUS)
+minus_cfg = selector_config(form, const.CONF_SENSORS_MINUS)
+first_cfg = selector_config(form, const.CONF_FIRST_SENSOR)
 check("Plus-Filter Sensorklasse", plus_cfg.get("device_class"), ["power"])
 check("Minus-Filter Sensorklasse", minus_cfg.get("device_class"), ["power"])
 check("Erster Sensor ausgeschlossen", plus_cfg.get("exclude_entities"), ["sensor.ref"])
 check("Minus schliesst ersten aus", minus_cfg.get("exclude_entities"), ["sensor.ref"])
+check("Erster Sensor einfach waehlbar", first_cfg.get("multiple") is not True, True)
 
-out = lists(
+out = form(
     {
+        const.CONF_NAME: "Summe",
+        const.CONF_FIRST_SENSOR: "sensor.ref",
         const.CONF_SENSORS_PLUS: ["sensor.a"],
         const.CONF_SENSORS_MINUS: [],
         const.CONF_MIN_VALUE: "-5",
         const.CONF_MAX_VALUE: "50",
         const.CONF_STATE_CLASS: "total",
+        const.CONF_OVERVIEW: "",
     }
 )
 check("Schema min_value float", out[const.CONF_MIN_VALUE], -5.0)
+check("Schema behaelt ersten Sensor", out[const.CONF_FIRST_SENSOR], "sensor.ref")
+
+settings_flow, errors_flow, _ = flow_mod._build_settings(hass, out)
+check(
+    "Referenz aus Formular gespeichert",
+    settings_flow.get(const.CONF_REFERENCE_SENSOR),
+    "sensor.ref",
+)
+check(
+    "Referenz an erster Stelle",
+    settings_flow.get(const.CONF_SENSORS_PLUS),
+    ["sensor.ref", "sensor.a"],
+)
+check("Formular ohne Fehler", errors_flow, {})
+check("Uebersicht nicht gespeichert", const.CONF_OVERVIEW in settings_flow, False)
+
+_, errors_ref, _ = flow_mod._build_settings(
+    hass,
+    {
+        const.CONF_NAME: "X",
+        const.CONF_FIRST_SENSOR: "",
+        const.CONF_SENSORS_PLUS: ["sensor.a"],
+    },
+)
+check("Fehlende Referenz erkannt", errors_ref.get("base"), "reference_required")
+
+# Referenz taucht nur einmal in der Plus-Liste auf
+settings_dup, errors_dup, _ = flow_mod._build_settings(
+    hass,
+    {
+        const.CONF_NAME: "X",
+        const.CONF_FIRST_SENSOR: "sensor.a",
+        const.CONF_SENSORS_PLUS: ["sensor.ref", "sensor.a"],
+        const.CONF_SENSORS_MINUS: ["sensor.b"],
+        const.CONF_MIN_VALUE: -100,
+        const.CONF_MAX_VALUE: 100,
+    },
+)
+check("Keine Doppelnennung", errors_dup, {})
+check(
+    "Referenz steht vorn und nur einmal",
+    settings_dup.get(const.CONF_SENSORS_PLUS),
+    ["sensor.a", "sensor.ref"],
+)
+check(
+    "Minus unveraendert",
+    settings_dup.get(const.CONF_SENSORS_MINUS),
+    ["sensor.b"],
+)
 
 # --- Rechenkern und Vorschau ---
 calc = importlib.import_module("erweiterter_kombinationssensor.calculation")
@@ -318,6 +400,35 @@ check(
     "Keine Sensoren ausgewaehlt.",
 )
 check("Zahlformat", calc.format_number(12.5), "12,5")
+
+# --- Uebersicht (Markdown-Tabelle) ---
+overview = calc.format_overview(hass2, res, "kWh")
+check("Uebersicht Kopfzeile", overview.startswith("| Sensor | Wert |"), True)
+check("Uebersicht Plus-Wert", "+10 kWh" in overview, True)
+check("Uebersicht Farbe ok", "#2e7d32" in overview, True)
+check("Uebersicht Minuszeichen", "\u22123 kWh" in overview, True)
+check("Uebersicht Ausschluss", "ausserhalb der Grenzen" in overview, True)
+check("Uebersicht Summe", "| **Summe** | **12 kWh** |" in overview, True)
+check("Uebersicht Zaehler", "Nicht aufgezeichnet_ | 1 |" in overview, True)
+check(
+    "Uebersicht leer",
+    calc.format_overview(hass2, calc.CalculationResult(total=None), "kWh"),
+    "_Noch keine Sensoren ausgewaehlt._",
+)
+overview_unknown = calc.format_overview(hass2, res_unknown, "kWh")
+check("Uebersicht nicht verfuegbar", "#c62828" in overview_unknown, True)
+check("Uebersicht Summe unbekannt", "nicht verfuegbar" in overview_unknown, True)
+
+many = calc.CalculationResult(total=0.0)
+many.entries = [
+    calc.SensorEntry(entity_id="sensor.ref", sign=1, value=1.0, status="ok")
+    for _ in range(calc.MAX_OVERVIEW_ROWS + 5)
+]
+check(
+    "Uebersicht gekuerzt",
+    "und 5 weitere Sensoren" in calc.format_overview(hass2, many, "kWh"),
+    True,
+)
 
 # --- Live-Vorschau ---
 hass3 = make_hass(
@@ -477,15 +588,16 @@ check("Kein Node-20-Checkout", "actions/checkout@v4" in workflow, False)
 base_dir = pathlib.Path("custom_components/erweiterter_kombinationssensor")
 for name in ("strings.json", "translations/de.json", "translations/en.json"):
     data = json.loads((base_dir / name).read_text())
-    check(f"{name}: kein preview-Schritt", "preview" in data["config"]["step"], False)
+    check(f"{name}: nur ein Schritt", list(data["config"]["step"]), ["user"])
+    check(f"{name}: kein sensorenschritt", "sensors" in data["config"]["step"], False)
     check(
-        f"{name}: kein preview-Platzhalter",
-        "{preview}" in data["config"]["step"]["sensors"]["description"],
-        False,
+        f"{name}: Übersicht im Formular",
+        const.CONF_OVERVIEW in data["config"]["step"]["user"]["data"],
+        True,
     )
     check(
         f"{name}: reference-Platzhalter vorhanden",
-        "{reference}" in data["config"]["step"]["sensors"]["description"],
+        "{reference}" in data["config"]["step"]["user"]["description"],
         True,
     )
 

@@ -2,6 +2,13 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.007
+
+* **Alles in einem Formular:** Der erste Sensor steht jetzt direkt auf der Hauptseite zusammen mit Name, Plus- und Minus-Liste, Grenzen und Statistik-Klasse. Die separaten Schritte "Name + erster Sensor" und "Sensoren" entfallen - beim Anlegen wie beim Bearbeiten.
+* **Live-Uebersicht aller Sensoren:** Unter dem Formular steht eine live aktualisierte Markdown-Tabelle mit Plus/Minus-Zeichen, aktuellem Wert, Statusfarbe (gruen ok, orange ausserhalb der Grenzen, rot nicht verfuegbar), Summe und Anzahl nicht aufgezeichneter Werte. Sie aktualisiert sich bei Sensor- und Listen-Aenderungen.
+* **Neuer Hinweis:** Fehlt der erste Sensor, meldet das Formular "Bitte den ersten Sensor (Referenz) auswaehlen" statt nur "kein Sensor gewaehlt".
+* **Integrationstests:** Neue pytest-Suite mit echter HA-Instanz (`tests/test_flow_integration.py`) fuer Ein-Seiten-Flow, Options-Flow und Websocket-Vorschau.
+
 ## 2026.12.006
 
 * **CI-Haertung (Hassfest/HACS):**

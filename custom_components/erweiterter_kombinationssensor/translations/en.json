@@ -2,28 +2,24 @@
   "config": {
     "step": {
       "user": {
-        "title": "Erweiterter Kombinationssensor (+-) - step 1",
-        "description": "Choose a name and the **first sensor**. It defines unit and device class; in the next step only matching sensors are selectable.",
+        "title": "Erweiterter Kombinationssensor (+-)",
+        "description": "Base is the **first sensor** (reference: {reference}); it defines unit and device class and the plus/minus lists are filtered accordingly. A live overview of all sensors with the sum is shown below the fields.",
         "data": {
           "name": "Name of the helper",
-          "first_sensor": "First sensor (reference)"
-        }
-      },
-      "sensors": {
-        "title": "Erweiterter Kombinationssensor (+-) - step 2",
-        "description": "Reference: **{reference}**. Both lists are filtered to the same device class, the unit is verified when saving. The sum of your selection is shown live below the form.",
-        "data": {
+          "first_sensor": "First sensor (reference)",
           "sensors_plus": "Sensors (plus)",
           "sensors_minus": "Sensors (minus)",
           "min_value": "Minimum value (plausibility limit)",
           "max_value": "Maximum value (plausibility limit)",
-          "state_class": "Statistics class (state_class)"
+          "state_class": "Statistics class (state_class)",
+          "sensor_overview": "Sensors (live)"
         }
       }
     },
     "error": {
       "name_required": "Please enter a name.",
       "no_sensors": "Please select at least one sensor.",
+      "reference_required": "Please select the first sensor (reference).",
       "reference_unavailable": "The sensor {reference} is unavailable or has no value yet.",
       "min_greater_than_max": "The minimum value must be lower than the maximum value.",
       "duplicate_sensor": "These sensors are in the plus and minus list at the same time: {entities}",
@@ -34,28 +30,24 @@
   "options": {
     "step": {
       "init": {
-        "title": "Edit combination sensor - step 1",
-        "description": "Current reference: {reference}. A different first sensor changes unit and device class; the lists are re-filtered in the next step.",
+        "title": "Edit combination sensor",
+        "description": "Current reference: **{reference}**. A live overview of all sensors with the sum is shown below the fields.",
         "data": {
           "name": "Name of the helper",
-          "first_sensor": "First sensor (reference)"
-        }
-      },
-      "sensors": {
-        "title": "Edit combination sensor - step 2",
-        "description": "Reference: **{reference}**. Both lists are filtered to the same device class, the unit is verified when saving. The sum of your selection is shown live below the form.",
-        "data": {
+          "first_sensor": "First sensor (reference)",
           "sensors_plus": "Sensors (plus)",
           "sensors_minus": "Sensors (minus)",
           "min_value": "Minimum value (plausibility limit)",
           "max_value": "Maximum value (plausibility limit)",
-          "state_class": "Statistics class (state_class)"
+          "state_class": "Statistics class (state_class)",
+          "sensor_overview": "Sensors (live)"
         }
       }
     },
     "error": {
       "name_required": "Please enter a name.",
       "no_sensors": "Please select at least one sensor.",
+      "reference_required": "Please select the first sensor (reference).",
       "reference_unavailable": "The sensor {reference} is unavailable or has no value yet.",
       "min_greater_than_max": "The minimum value must be lower than the maximum value.",
       "duplicate_sensor": "These sensors are in the plus and minus list at the same time: {entities}",

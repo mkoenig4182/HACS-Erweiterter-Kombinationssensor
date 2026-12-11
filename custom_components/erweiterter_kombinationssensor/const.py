@@ -13,6 +13,7 @@ CONF_SENSORS_MINUS = "sensors_minus"
 CONF_MIN_VALUE = "min_value"
 CONF_MAX_VALUE = "max_value"
 CONF_STATE_CLASS = "state_class"
+CONF_OVERVIEW = "sensor_overview"
 CONF_UNIT_OF_MEASUREMENT = "unit_of_measurement"
 CONF_DEVICE_CLASS = "device_class"
 

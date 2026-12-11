@@ -116,6 +116,64 @@ def format_number(value: float | None) -> str:
     return text.replace(".", ",")
 
 
+MAX_OVERVIEW_ROWS = 40
+
+STATUS_COLORS = {
+    STATUS_OK: "#2e7d32",
+    STATUS_EXCLUDED: "#ef6c00",
+    STATUS_UNKNOWN: "#c62828",
+    STATUS_UNIT_MISMATCH: "#c62828",
+}
+
+MINUS_SIGN = "\u2212"
+
+
+def _cell(text: str) -> str:
+    """Escape text for a markdown table cell."""
+    return text.replace("|", "\\|").replace("\n", " ").strip()
+
+
+def format_overview(hass: HomeAssistant, result: CalculationResult, unit: Any) -> str:
+    """Markdown-Tabelle mit allen Sensoren, Vorzeichen, Wert und Status."""
+    if not result.entries:
+        return "_Noch keine Sensoren ausgewaehlt._"
+
+    suffix = f" {unit}" if unit else ""
+    rows = [
+        "| Sensor | Wert |",
+        "|:-------|-----:|",
+    ]
+
+    for entry in result.entries[:MAX_OVERVIEW_ROWS]:
+        state = hass.states.get(entry.entity_id)
+        name = _cell(getattr(state, "name", None) or entry.entity_id)
+        sign = "+" if entry.sign > 0 else MINUS_SIGN
+        color = STATUS_COLORS.get(entry.status, "#616161")
+
+        if entry.status == STATUS_OK:
+            text = f"{sign}{format_number(entry.value)}{suffix}"
+        else:
+            label = STATUS_LABELS.get(entry.status, entry.status)
+            text = f"{sign}0 \u2022 {_cell(label)}"
+
+        rows.append(f'| {name} | <font color="{color}">{text}</font> |')
+
+    remaining = len(result.entries) - MAX_OVERVIEW_ROWS
+    if remaining > 0:
+        rows.append(f"| ... und {remaining} weitere Sensoren | |")
+
+    if result.total is None:
+        total = "nicht verfuegbar"
+    else:
+        total = f"{format_number(result.total)}{suffix}"
+    rows.append(f"| **Summe** | **{total}** |")
+
+    if result.excluded:
+        rows.append(f"| _Nicht aufgezeichnet_ | {len(result.excluded)} |")
+
+    return "\n".join(rows)
+
+
 def format_preview(hass: HomeAssistant, result: CalculationResult, unit: Any) -> str:
     """Erzeuge eine mehrzeilige Vorschau der Berechnung."""
     if not result.entries:
