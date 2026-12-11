@@ -288,7 +288,7 @@ out = form(
         const.CONF_SENSORS_MINUS: [],
         const.CONF_MIN_VALUE: "-5",
         const.CONF_MAX_VALUE: "50",
-        const.CONF_STATE_CLASS: "total",
+        const.CONF_STATE_CLASS: "measurement",
         const.CONF_OVERVIEW: "",
     }
 )
@@ -598,6 +598,101 @@ for name in ("strings.json", "translations/de.json", "translations/en.json"):
         "{reference}" in data["config"]["step"]["user"]["description"],
         True,
     )
+
+# --- state_class passt zur Sensorklasse ---
+check(
+    "power erlaubt kein total",
+    const.allowed_state_classes("power"),
+    ("measurement", "none"),
+)
+check(
+    "energy erlaubt total",
+    const.allowed_state_classes("energy"),
+    ("total", "total_increasing", "none"),
+)
+check("power Standard", const.default_state_class("power"), "measurement")
+check("energy Standard", const.default_state_class("energy"), "total")
+check(
+    "unbekannte Klasse Standard",
+    const.default_state_class(None),
+    "total",
+)
+check(
+    "total bei power wird zu measurement",
+    const.normalize_state_class("total", "power"),
+    "measurement",
+)
+check(
+    "total bei energy bleibt total",
+    const.normalize_state_class("total", "energy"),
+    "total",
+)
+check(
+    "keine bleibt keine",
+    const.normalize_state_class("none", "power"),
+    "none",
+)
+check(
+    "Formularoptionen power",
+    [option["value"] for option in const.state_class_options("power")],
+    ["measurement", "none"],
+)
+
+# Entitaet: power + gespeichertes "total" -> measurement, keine Warnung
+power_data = dict(
+    base,
+    **{
+        const.CONF_REFERENCE_SENSOR: "sensor.pref",
+        const.CONF_SENSORS_PLUS: ["sensor.pref"],
+        const.CONF_SENSORS_MINUS: [],
+        const.CONF_STATE_CLASS: "total",
+        const.CONF_UNIT_OF_MEASUREMENT: "W",
+        const.CONF_DEVICE_CLASS: "power",
+    },
+)
+e = make_entity(
+    power_data,
+    {"sensor.pref": st(500, unit="W", device_class="power")},
+)
+check("power: state_class korrigiert", str(e.state_class), "measurement")
+
+# Formular: Default fuer power ist measurement, gespeichertes total wird korrigiert
+power_form = flow_mod._form_schema(
+    "power",
+    {const.CONF_STATE_CLASS: "total", const.CONF_NAME: "X"},
+    None,
+    "sensor.ref",
+)
+state_default = None
+for key in power_form.schema:
+    if getattr(key, "schema", None) == const.CONF_STATE_CLASS:
+        state_default = key.default()
+check("Schema Default power", state_default, "measurement")
+
+# _build_settings speichert die korrigierte Klasse
+hass_power = make_hass(
+    {
+        "sensor.ref": st(10, unit="W", device_class="power"),
+        "sensor.a": st(5, unit="W", device_class="power"),
+    }
+)
+settings_power, errors_power, _ = flow_mod._build_settings(
+    hass_power,
+    {
+        const.CONF_NAME: "Leistung",
+        const.CONF_FIRST_SENSOR: "sensor.ref",
+        const.CONF_SENSORS_PLUS: ["sensor.a"],
+        const.CONF_MIN_VALUE: -1000,
+        const.CONF_MAX_VALUE: 1000,
+        const.CONF_STATE_CLASS: "total",
+    },
+)
+check("Speichern korrigiert state_class", errors_power, {})
+check(
+    "Gespeicherte state_class",
+    settings_power[const.CONF_STATE_CLASS],
+    "measurement",
+)
 
 flow_mod.ErweiterterKombinationssensorOptionsFlow()
 print("\nErgebnis:", "ALLES OK" if all(results) else f"{results.count(False)} FEHLER")

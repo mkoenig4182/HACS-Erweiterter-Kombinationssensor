@@ -33,11 +33,12 @@ from .const import (
     CONF_SENSORS_PLUS,
     CONF_STATE_CLASS,
     CONF_UNIT_OF_MEASUREMENT,
+    CONFIG_ENTRY_VERSION,
     DEFAULT_MAX_VALUE,
     DEFAULT_MIN_VALUE,
     DOMAIN,
-    STATE_CLASS_OPTIONS,
-    STATE_CLASS_TOTAL,
+    normalize_state_class,
+    state_class_options,
 )
 from .preview import async_clear_context, async_set_context, register_preview
 
@@ -156,10 +157,12 @@ def _form_schema(
             ): vol.Coerce(float),
             vol.Optional(
                 CONF_STATE_CLASS,
-                default=str(defaults.get(CONF_STATE_CLASS) or STATE_CLASS_TOTAL),
+                default=normalize_state_class(
+                    defaults.get(CONF_STATE_CLASS), device_class
+                ),
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=STATE_CLASS_OPTIONS,
+                    options=state_class_options(device_class),
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
@@ -270,7 +273,9 @@ def _build_settings(
         CONF_SENSORS_MINUS: minus,
         CONF_MIN_VALUE: min_value,
         CONF_MAX_VALUE: max_value,
-        CONF_STATE_CLASS: str(user_input.get(CONF_STATE_CLASS) or STATE_CLASS_TOTAL),
+        CONF_STATE_CLASS: normalize_state_class(
+            user_input.get(CONF_STATE_CLASS), device_class
+        ),
         CONF_UNIT_OF_MEASUREMENT: unit,
         CONF_DEVICE_CLASS: device_class,
     }
@@ -280,7 +285,7 @@ def _build_settings(
 class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
     """Erstellung des Helfers in einem einzigen Formular."""
 
-    VERSION = 4
+    VERSION = CONFIG_ENTRY_VERSION
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

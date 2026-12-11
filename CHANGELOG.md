@@ -2,6 +2,15 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.009
+
+* **Keine ungueltigen state_class mehr:** Bisher wurde standardmaessig `total` gespeichert - auch bei Leistungssensoren (`device_class: power`), wo Home Assistant nur `measurement` akzeptiert. Das erzeugte Warnungen im Log und machte die Langzeitstatistik ungueltig.
+* **Standard richtet sich nach der Sensorklasse:** Zaehler (energy, gas, water, volume, monetary) bekommen `total`, Momentanwerte (power, current, temperature, ...) `measurement`.
+* **Formular bietet nur gueltige Optionen:** Die Auswahlliste "Statistik-Klasse" zeigt je Sensorklasse nur die erlaubten Werte.
+* **Laufzeit-Korrektur (A):** Passt eine gespeicherte Kombination nicht (z. B. `total` bei `power`), setzt die Entitaet automatisch den gueltigen Wert - ohne Warnungen im Log.
+* **Migration (B):** Eintraege werden auf Version 5 angehoben und die gespeicherte `state_class` in Config und Optionen korrigiert - ohne Zutun des Nutzers, ein Log-Eintrag pro Korrektur.
+* Neue Tests fuer die Zuordnung Sensorklasse -> state_class, den Formular-Default und die Migration.
+
 ## 2026.12.008
 
 * **Fix HTTP 500 beim Bearbeiten:** Das Feld "Erster Sensor" war mit `vol.Any(vol.Equal(""), EntitySelector)` gebaut. Diesen Verbund kann Home Assistant nicht nach JSON serialisieren (`ValueError: unable to serialize schema: Equal('')`), deshalb antwortete `POST /api/config/config_entries/options/flow` mit 500 und der Dialog "Bearbeiten" liess sich nicht oeffnen. Das Feld nutzt jetzt wieder den reinen Entity-Selector.

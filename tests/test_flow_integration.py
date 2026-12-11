@@ -215,3 +215,66 @@ async def test_flow_results_are_json_serializable(hass: HomeAssistant):
     assert result["type"] is FlowResultType.FORM
     assert result["errors"]["base"] == "name_required"
     _check(result)
+
+
+@pytest.mark.asyncio
+async def test_state_class_follows_device_class(hass: HomeAssistant):
+    """Leistungssensoren bekommen measurement statt total."""
+    _set(hass, "sensor.pref", 500, unit="W", device_class="power")
+    _set(hass, "sensor.a", 100, unit="W", device_class="power")
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "name": "Leistung",
+            "first_sensor": "sensor.pref",
+            "sensors_plus": ["sensor.a"],
+            "min_value": -5000.0,
+            "max_value": 5000.0,
+            "state_class": "measurement",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["state_class"] == "measurement"
+    assert result["data"]["device_class"] == "power"
+
+
+@pytest.mark.asyncio
+async def test_migration_fixes_state_class(hass: HomeAssistant):
+    """Version 4 mit total + power wird auf Version 5 korrigiert."""
+    from homeassistant.config_entries import ConfigEntry
+
+    _set(hass, "sensor.pref", 500, unit="W", device_class="power")
+
+    entry = ConfigEntry(
+        version=4,
+        minor_version=1,
+        domain=DOMAIN,
+        title="Leistung",
+        data={
+            "name": "Leistung",
+            "reference_sensor": "sensor.pref",
+            "sensors_plus": ["sensor.pref"],
+            "sensors_minus": [],
+            "min_value": -5000.0,
+            "max_value": 5000.0,
+            "state_class": "total",
+            "unit_of_measurement": "W",
+            "device_class": "power",
+        },
+        options={},
+        source="user",
+        unique_id=None,
+        discovery_keys={},
+        subentries_data=None,
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+
+    from custom_components.erweiterter_kombinationssensor import async_migrate_entry
+
+    assert await async_migrate_entry(hass, entry)
+    assert entry.version == 5
+    assert entry.data["state_class"] == "measurement"

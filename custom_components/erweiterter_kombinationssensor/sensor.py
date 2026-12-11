@@ -36,6 +36,8 @@ from .const import (
     DEFAULT_MAX_VALUE,
     DEFAULT_MIN_VALUE,
     STATE_CLASS_NONE,
+    allowed_state_classes,
+    normalize_state_class,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,12 +123,28 @@ class ErweiterterKombinationssensor(SensorEntity):
             return None
 
     def _parse_state_class(self, value: Any) -> SensorStateClass | None:
-        """Convert the stored state class, skipping it without a unit."""
+        """Convert the stored state class, adjusted to unit and device class."""
         if not value or value == STATE_CLASS_NONE:
             return None
         if self._attr_native_unit_of_measurement is None:
             # Ohne Einheit sind Langzeitstatistiken nicht moeglich.
             return None
+
+        device_class = getattr(
+            self._attr_device_class, "value", self._attr_device_class
+        )
+        if str(value) not in allowed_state_classes(device_class):
+            # z. B. "total" bei einer Leistung - HA lehnt das ab.
+            _LOGGER.debug(
+                "state_class %s passt nicht zu %s, verwende %s",
+                value,
+                device_class,
+                normalize_state_class(value, device_class),
+            )
+            value = normalize_state_class(value, device_class)
+            if value == STATE_CLASS_NONE:
+                return None
+
         try:
             return SensorStateClass(value)
         except ValueError:

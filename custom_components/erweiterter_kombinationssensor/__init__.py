@@ -23,7 +23,7 @@ from .const import (
     DEFAULT_MAX_VALUE,
     DEFAULT_MIN_VALUE,
     PLATFORMS,
-    STATE_CLASS_TOTAL,
+    normalize_state_class,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +68,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version > CONFIG_ENTRY_VERSION:
         return False
 
+    if entry.version == CONFIG_ENTRY_VERSION - 1 and _fix_state_class(hass, entry):
+        return True
+
     if entry.version >= CONFIG_ENTRY_VERSION:
         return True
 
@@ -106,7 +109,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         CONF_SENSORS_MINUS: minus,
         CONF_MIN_VALUE: _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
         CONF_MAX_VALUE: _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE),
-        CONF_STATE_CLASS: str(settings.get(CONF_STATE_CLASS) or STATE_CLASS_TOTAL),
+        CONF_STATE_CLASS: normalize_state_class(
+            settings.get(CONF_STATE_CLASS), device_class
+        ),
         CONF_UNIT_OF_MEASUREMENT: unit,
         CONF_DEVICE_CLASS: device_class,
     }
@@ -122,5 +127,40 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.title,
         CONFIG_ENTRY_VERSION,
         reference,
+    )
+    return True
+
+
+def _fix_state_class(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Version 4 -> 5: state_class an die Sensorklasse anpassen.
+
+    Beispiel: "total" bei einer Leistung (device_class "power") ist laut
+    Home Assistant unzulaessig und fuehrt zu Warnungen im Log.
+    """
+    values: dict[str, Any] = dict(entry.data)
+    values.update(dict(entry.options))
+    device_class = values.get(CONF_DEVICE_CLASS)
+    stored = values.get(CONF_STATE_CLASS)
+    if device_class is None:
+        reference = str(values.get(CONF_REFERENCE_SENSOR) or "")
+        state = hass.states.get(reference)
+        if state is not None:
+            device_class = state.attributes.get(ATTR_DEVICE_CLASS)
+
+    fixed = normalize_state_class(stored, device_class)
+    if fixed != (stored or ""):
+        _LOGGER.info(
+            "Helfer %s: state_class von %s auf %s korrigiert (Sensorklasse %s)",
+            entry.title,
+            stored,
+            fixed,
+            device_class,
+        )
+
+    hass.config_entries.async_update_entry(
+        entry,
+        version=CONFIG_ENTRY_VERSION,
+        data={**entry.data, CONF_STATE_CLASS: fixed},
+        options={**entry.options, CONF_STATE_CLASS: fixed},
     )
     return True
