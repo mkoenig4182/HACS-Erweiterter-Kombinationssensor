@@ -10,6 +10,7 @@ from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
 
 sensor_mod = importlib.import_module("erweiterter_kombinationssensor.sensor")
 flow_mod = importlib.import_module("erweiterter_kombinationssensor.config_flow")
+preview_mod = importlib.import_module("erweiterter_kombinationssensor.preview")
 const = importlib.import_module("erweiterter_kombinationssensor.const")
 
 
@@ -22,7 +23,7 @@ class FakeStates:
 
 
 def make_hass(states):
-    return SimpleNamespace(states=FakeStates(states))
+    return SimpleNamespace(states=FakeStates(states), data={})
 
 
 def st(value, unit="kWh", device_class="energy"):
@@ -315,6 +316,117 @@ check(
     "Keine Sensoren ausgewaehlt.",
 )
 check("Zahlformat", calc.format_number(12.5), "12,5")
+
+# --- Live-Vorschau ---
+hass3 = make_hass(
+    {
+        "sensor.ref": st(10),
+        "sensor.a": st(5),
+        "sensor.b": st(3),
+        "sensor.w": st(7, unit="W", device_class="power"),
+    }
+)
+preview_mod.async_set_context(
+    hass3,
+    "flow1",
+    name="Summe",
+    unit="kWh",
+    device_class="energy",
+    reference="sensor.ref",
+)
+ctx = hass3.data[preview_mod.DATA_PREVIEW_CONTEXT]["flow1"]
+check("Preview Kontext Name", ctx["name"], "Summe")
+check("Preview Kontext Referenz", ctx["reference"], "sensor.ref")
+
+preview = preview_mod._build_preview(
+    hass3,
+    ctx,
+    {
+        const.CONF_SENSORS_PLUS: ["sensor.a"],
+        const.CONF_SENSORS_MINUS: ["sensor.b"],
+        const.CONF_MIN_VALUE: -100.0,
+        const.CONF_MAX_VALUE: 100.0,
+    },
+)
+check("Preview Zustand", preview["state"], "12")
+check("Preview Name", preview["attributes"]["friendly_name"], "Summe")
+check("Preview Einheit", preview["attributes"][ATTR_UNIT_OF_MEASUREMENT], "kWh")
+check("Preview Sensorklasse", preview["attributes"][ATTR_DEVICE_CLASS], "energy")
+check("Preview ohne Fehler", "error" in preview, False)
+
+preview = preview_mod._build_preview(
+    hass3,
+    ctx,
+    {
+        const.CONF_SENSORS_PLUS: ["sensor.a", "sensor.w"],
+        const.CONF_SENSORS_MINUS: [],
+        const.CONF_MIN_VALUE: -100.0,
+        const.CONF_MAX_VALUE: 100.0,
+    },
+)
+check(
+    "Preview Einheitenfehler", "Einheit passt nicht" in preview.get("error", ""), True
+)
+check(
+    "Preview Einheitenfehler nennt Sensor", "sensor.w" in preview.get("error", ""), True
+)
+
+preview = preview_mod._build_preview(
+    hass3,
+    ctx,
+    {
+        const.CONF_SENSORS_PLUS: ["sensor.a"],
+        const.CONF_SENSORS_MINUS: [],
+        const.CONF_MIN_VALUE: 50.0,
+        const.CONF_MAX_VALUE: 10.0,
+    },
+)
+check("Preview Grenzenfehler", "Minimum" in preview.get("error", ""), True)
+
+preview = preview_mod._build_preview(hass3, ctx, {})
+check("Preview nur Referenz", preview["state"], "10")
+
+preview_mod.async_clear_context(hass3, "flow1")
+check(
+    "Preview Kontext geloescht",
+    "flow1" in hass3.data[preview_mod.DATA_PREVIEW_CONTEXT],
+    False,
+)
+
+calls = []
+original_register = preview_mod.websocket_api.async_register_command
+preview_mod.websocket_api.async_register_command = lambda hass, command: calls.append(
+    command
+)
+try:
+    fake_hass = SimpleNamespace(data={})
+    preview_mod.register_preview(fake_hass)
+    preview_mod.register_preview(fake_hass)
+finally:
+    preview_mod.websocket_api.async_register_command = original_register
+check("Preview nur einmal registriert", len(calls), 1)
+check("Preview Kommando registriert", calls[0] is not None, True)
+
+check(
+    "ConfigFlow hat Preview-Setup",
+    isinstance(
+        importlib.import_module("inspect").getattr_static(
+            flow_mod.ErweiterterKombinationssensorConfigFlow, "async_setup_preview"
+        ),
+        staticmethod,
+    ),
+    True,
+)
+check(
+    "OptionsFlow hat Preview-Setup",
+    isinstance(
+        importlib.import_module("inspect").getattr_static(
+            flow_mod.ErweiterterKombinationssensorOptionsFlow, "async_setup_preview"
+        ),
+        staticmethod,
+    ),
+    True,
+)
 
 flow_mod.ErweiterterKombinationssensorOptionsFlow()
 print("\nErgebnis:", "ALLES OK" if all(results) else f"{results.count(False)} FEHLER")

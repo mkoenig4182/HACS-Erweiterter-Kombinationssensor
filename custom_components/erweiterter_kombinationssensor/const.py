@@ -6,7 +6,6 @@ PLATFORMS = ["sensor"]
 NAME = "Erweiterter Kombinationssensor (+-)"
 
 CONF_NAME = "name"
-CONF_CONFIRM = "confirm"
 CONF_FIRST_SENSOR = "first_sensor"
 CONF_REFERENCE_SENSOR = "reference_sensor"
 CONF_SENSORS_PLUS = "sensors_plus"

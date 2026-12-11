@@ -2,6 +2,13 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.005
+
+* **Live-Summe im Formular:** Schritt 2 nutzt jetzt die echte HA-Flow-Vorschau (`preview=DOMAIN`, Websocket-Kommando `<domain>/start_preview`). Unter dem Formular steht die Summe der aktuellen Auswahl mit Einheit und aktualisiert sich live, sobald sich ein gewaehlter Sensor aendert – wie beim nativen Helfer.
+* **Bestätigungsschritt entfernt:** Der separate Schritt "Vorschau" ist weg; "Absenden" speichert die Auswahl direkt. Kein Schema-Wechsel, Version bleibt 4.
+* **Alert bei Problemen:** Sensoren mit abweichender Einheit oder ein Minimum >= Maximum werden als Fehlerhinweis direkt in der Vorschau angezeigt.
+* **Gemeinsamer Rechenkern:** Vorschau und Entitaet nutzen weiterhin `calculation.py`, damit Einheit, Grenzen und Ausschluesse identisch bewertet werden.
+
 ## 2026.12.004
 
 * **Vorschau-Zeile in Schritt 2:** Unter den Feldern steht die Summe der gespeicherten Auswahl inkl. Aufschluesselung pro Sensor und Anzahl ausgeschlossener Werte.

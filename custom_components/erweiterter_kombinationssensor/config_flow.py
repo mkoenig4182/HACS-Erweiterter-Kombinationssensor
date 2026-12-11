@@ -21,9 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from .calculation import calculate, format_preview
 from .const import (
-    CONF_CONFIRM,
     CONF_DEVICE_CLASS,
     CONF_FIRST_SENSOR,
     CONF_MAX_VALUE,
@@ -40,6 +38,7 @@ from .const import (
     STATE_CLASS_OPTIONS,
     STATE_CLASS_TOTAL,
 )
+from .preview import async_clear_context, async_set_context, register_preview
 
 
 def _as_list(value: Any) -> list[str]:
@@ -181,34 +180,6 @@ def _filter_matching(
     return result
 
 
-def _preview_text(hass: HomeAssistant, settings: dict[str, Any]) -> str:
-    """Vorschau der Summe fuer die aktuellen Einstellungen."""
-    plus = _as_list(settings.get(CONF_SENSORS_PLUS))
-    minus = _as_list(settings.get(CONF_SENSORS_MINUS))
-    if not plus and not minus:
-        return "Noch keine Sensoren ausgewaehlt."
-
-    unit = settings.get(CONF_UNIT_OF_MEASUREMENT)
-    result = calculate(
-        hass,
-        plus,
-        minus,
-        _as_float(settings.get(CONF_MIN_VALUE), DEFAULT_MIN_VALUE),
-        _as_float(settings.get(CONF_MAX_VALUE), DEFAULT_MAX_VALUE),
-        unit,
-    )
-    return format_preview(hass, result, unit)
-
-
-def _preview_schema() -> vol.Schema:
-    """Bestaetigung der Vorschau."""
-    return vol.Schema(
-        {
-            vol.Required(CONF_CONFIRM, default=True): selector.BooleanSelector(),
-        }
-    )
-
-
 def _build_settings(
     hass: HomeAssistant,
     user_input: dict[str, Any],
@@ -306,9 +277,6 @@ class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
         """Initialise the flow."""
         self._name = ""
         self._first_sensor = ""
-        self._pending_settings: dict[str, Any] | None = None
-        self._pending_input: dict[str, Any] = {}
-        self._preview = ""
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -349,14 +317,27 @@ class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str],
         placeholders: dict[str, str],
     ) -> ConfigFlowResult:
-        """Schritt 2 mit Vorschau-Zeile anzeigen."""
+        """Schritt 2 mit Live-Vorschau anzeigen."""
+        unit, device_class = _sensor_attributes(self.hass, self._first_sensor) or (
+            None,
+            None,
+        )
+        async_set_context(
+            self.hass,
+            self.flow_id,
+            name=self._name,
+            unit=unit,
+            device_class=device_class,
+            reference=self._first_sensor,
+        )
         return self.async_show_form(
             step_id="sensors",
             data_schema=_lists_schema(
-                self._device_class(), defaults, first_sensor=self._first_sensor
+                device_class, defaults, first_sensor=self._first_sensor
             ),
             errors=errors,
             description_placeholders=placeholders,
+            preview=DOMAIN,
         )
 
     async def async_step_sensors(
@@ -374,45 +355,23 @@ class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
             }
             settings, errors, placeholders = _build_settings(self.hass, merged)
             if not errors:
-                self._pending_settings = settings
-                self._pending_input = user_input
-                self._preview = _preview_text(self.hass, settings)
-                return await self.async_step_preview()
+                async_clear_context(self.hass, self.flow_id)
+                return self.async_create_entry(title=settings[CONF_NAME], data=settings)
 
             placeholders.setdefault("reference", self._first_sensor)
-            placeholders["preview"] = _preview_text(self.hass, merged)
             return self._show_sensors(user_input, errors, placeholders)
 
         return self._show_sensors(
             {CONF_REFERENCE_SENSOR: self._first_sensor},
             {},
-            {
-                "reference": self._first_sensor,
-                "preview": "Noch keine Sensoren ausgewaehlt.",
-            },
+            {"reference": self._first_sensor},
         )
 
-    async def async_step_preview(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Schritt 3: Summe der gewaehlten Sensoren anzeigen und bestaetigen."""
-        if user_input is not None:
-            if user_input.get(CONF_CONFIRM, True) and self._pending_settings:
-                return self.async_create_entry(
-                    title=self._pending_settings[CONF_NAME],
-                    data=self._pending_settings,
-                )
-            return self._show_sensors(
-                self._pending_input,
-                {},
-                {"reference": self._first_sensor, "preview": self._preview},
-            )
-
-        return self.async_show_form(
-            step_id="preview",
-            data_schema=_preview_schema(),
-            description_placeholders={"preview": self._preview},
-        )
+    @callback
+    def async_remove(self) -> None:
+        """Aufraeumen, wenn der Dialog geschlossen wird."""
+        async_clear_context(self.hass, self.flow_id)
+        super().async_remove()
 
     @staticmethod
     @callback
@@ -420,9 +379,19 @@ class ErweiterterKombinationssensorConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the options flow."""
         return ErweiterterKombinationssensorOptionsFlow()
 
+    @staticmethod
+    async def async_setup_preview(hass: HomeAssistant) -> None:
+        """Registriere das Websocket-Kommando fuer die Live-Vorschau."""
+        register_preview(hass)
+
 
 class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
-    """Bearbeiten eines bestehenden Helfers (drei Schritte)."""
+    """Bearbeiten eines bestehenden Helfers (zwei Schritte)."""
+
+    def __init__(self) -> None:
+        """Initialise the flow."""
+        self._name = ""
+        self._first_sensor = ""
 
     def _current_settings(self) -> dict[str, Any]:
         """Merge stored data and options (options win)."""
@@ -486,7 +455,16 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
         errors: dict[str, str],
         placeholders: dict[str, str],
     ) -> ConfigFlowResult:
-        """Schritt 2 mit Vorschau-Zeile anzeigen."""
+        """Schritt 2 mit Live-Vorschau anzeigen."""
+        unit, _ = self._attributes(self._current_settings())
+        async_set_context(
+            self.hass,
+            self.flow_id,
+            name=self._name or self._current_settings().get(CONF_NAME, ""),
+            unit=unit,
+            device_class=device_class,
+            reference=self._first_sensor,
+        )
         return self.async_show_form(
             step_id="sensors",
             data_schema=_lists_schema(
@@ -494,6 +472,7 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
             ),
             errors=errors,
             description_placeholders=placeholders,
+            preview=DOMAIN,
         )
 
     async def async_step_init(
@@ -527,6 +506,8 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
                 self._name = name
                 self._first_sensor = first_sensor
                 return await self.async_step_sensors()
+
+            placeholders.setdefault("reference", derive_reference(current) or "—")
 
         defaults = {
             CONF_NAME: str(
@@ -572,13 +553,13 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
                 own_entity_id=self._own_entity_id(),
             )
             if not errors:
-                self._pending_settings = settings
-                self._pending_input = user_input
-                self._preview = _preview_text(self.hass, settings)
-                return await self.async_step_preview()
+                async_clear_context(self.hass, self.flow_id)
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, title=settings[CONF_NAME]
+                )
+                return self.async_create_entry(title="", data=settings)
 
             placeholders.setdefault("reference", self._first_sensor)
-            placeholders["preview"] = _preview_text(self.hass, merged)
             return self._show_sensors(user_input, device_class, errors, placeholders)
 
         defaults = self._filtered_defaults(current, unit, device_class)
@@ -586,34 +567,16 @@ class ErweiterterKombinationssensorOptionsFlow(OptionsFlow):
             defaults,
             device_class,
             {},
-            {
-                "reference": self._first_sensor,
-                "preview": _preview_text(self.hass, defaults),
-            },
+            {"reference": self._first_sensor},
         )
 
-    async def async_step_preview(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Schritt 3: Summe der gewaehlten Sensoren anzeigen und bestaetigen."""
-        if user_input is not None:
-            settings = self._pending_settings
-            if user_input.get(CONF_CONFIRM, True) and settings:
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry, title=settings[CONF_NAME]
-                )
-                return self.async_create_entry(title="", data=settings)
-            current = self._current_settings()
-            _, device_class = self._attributes(current)
-            return self._show_sensors(
-                self._pending_input,
-                device_class,
-                {},
-                {"reference": self._first_sensor, "preview": self._preview},
-            )
+    @callback
+    def async_remove(self) -> None:
+        """Aufraeumen, wenn der Dialog geschlossen wird."""
+        async_clear_context(self.hass, self.flow_id)
+        super().async_remove()
 
-        return self.async_show_form(
-            step_id="preview",
-            data_schema=_preview_schema(),
-            description_placeholders={"preview": self._preview},
-        )
+    @staticmethod
+    async def async_setup_preview(hass: HomeAssistant) -> None:
+        """Registriere das Websocket-Kommando fuer die Live-Vorschau."""
+        register_preview(hass)
