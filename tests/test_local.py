@@ -1,6 +1,8 @@
 """Lokaler Funktionstest ohne laufende HA-Instanz."""
 
 import importlib
+import json
+import pathlib
 import sys
 from types import SimpleNamespace
 
@@ -427,6 +429,65 @@ check(
     ),
     True,
 )
+
+# --- Manifest und Repo-Struktur (Hassfest/HACS) ---
+manifest_path = pathlib.Path(
+    "custom_components/erweiterter_kombinationssensor/manifest.json"
+)
+manifest = json.loads(manifest_path.read_text())
+manifest_keys = list(manifest)
+sorted_keys = sorted(
+    manifest_keys, key=lambda key: {"domain": "0", "name": "1"}.get(key, key)
+)
+check("Manifest-Keys sortiert", manifest_keys, sorted_keys)
+check("Manifest domain zuerst", manifest_keys[0], "domain")
+check("Manifest name zweitens", manifest_keys[1], "name")
+check(
+    "Manifest ohne leere Listen",
+    [key for key in ("dependencies", "requirements") if key in manifest],
+    [],
+)
+
+version = pathlib.Path("VERSION").read_text().strip()
+check("VERSION == manifest version", manifest["version"], version)
+
+root_icon = pathlib.Path("brand/icon.png")
+check("brand/icon.png im Repo-Root", root_icon.is_file(), True)
+integration_icon = pathlib.Path(
+    "custom_components/erweiterter_kombinationssensor/brand/icon.png"
+)
+check("brand/icon.png in der Integration", integration_icon.is_file(), True)
+check(
+    "Icons identisch",
+    root_icon.read_bytes() == integration_icon.read_bytes(),
+    True,
+)
+
+workflow = pathlib.Path(".github/workflows/validate.yml").read_text()
+check(
+    "HACS-Action mit Token",
+    "github_token: ${{ secrets.GITHUB_TOKEN }}" in workflow,
+    True,
+)
+check("Workflow-Rechte gesetzt", "permissions:" in workflow, True)
+check("checkout@v5", "actions/checkout@v5" in workflow, True)
+check("setup-python@v6", "actions/setup-python@v6" in workflow, True)
+check("Kein Node-20-Checkout", "actions/checkout@v4" in workflow, False)
+
+base_dir = pathlib.Path("custom_components/erweiterter_kombinationssensor")
+for name in ("strings.json", "translations/de.json", "translations/en.json"):
+    data = json.loads((base_dir / name).read_text())
+    check(f"{name}: kein preview-Schritt", "preview" in data["config"]["step"], False)
+    check(
+        f"{name}: kein preview-Platzhalter",
+        "{preview}" in data["config"]["step"]["sensors"]["description"],
+        False,
+    )
+    check(
+        f"{name}: reference-Platzhalter vorhanden",
+        "{reference}" in data["config"]["step"]["sensors"]["description"],
+        True,
+    )
 
 flow_mod.ErweiterterKombinationssensorOptionsFlow()
 print("\nErgebnis:", "ALLES OK" if all(results) else f"{results.count(False)} FEHLER")

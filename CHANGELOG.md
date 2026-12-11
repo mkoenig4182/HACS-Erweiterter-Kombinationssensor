@@ -2,6 +2,15 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.006
+
+* **CI-Haertung (Hassfest/HACS):**
+  * Brand-Icon zusaetzlich unter `brand/icon.png` im Repo-Root - HACS sucht die Datei relativ zum Integrationsordner (Repo-Root) und findet sie dort jetzt ohne Fallback auf das brands-Repository.
+  * HACS-Action bekommt `github_token: ${{ secrets.GITHUB_TOKEN }}` plus `permissions: contents: read`, damit die Repository-Topics beim `push`-Event nicht leer sind.
+  * `actions/checkout@v5` und `actions/setup-python@v6` (keine Node-20-Deprecation mehr), Ruff laeuft jetzt auch ueber `tests/`.
+* Manifest: leere `dependencies`/`requirements` entfernt, Reihenfolge unveraendert Hassfest-konform.
+* Neue Tests: Manifest-Sortierung (domain, name, dann alphabetisch), `VERSION` == `manifest.version`, Brand-Icons vorhanden und identisch, Workflow-Konfiguration, keine Vorschau-Reste in den Uebersetzungen.
+
 ## 2026.12.005
 
 * **Live-Summe im Formular:** Schritt 2 nutzt jetzt die echte HA-Flow-Vorschau (`preview=DOMAIN`, Websocket-Kommando `<domain>/start_preview`). Unter dem Formular steht die Summe der aktuellen Auswahl mit Einheit und aktualisiert sich live, sobald sich ein gewaehlter Sensor aendert – wie beim nativen Helfer.
