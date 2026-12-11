@@ -139,12 +139,7 @@ def _form_schema(
             vol.Optional(
                 CONF_FIRST_SENSOR,
                 default=reference or vol.UNDEFINED,
-            ): vol.Any(
-                vol.Equal(""),
-                _first_sensor_selector(
-                    [item for item in excluded if item != reference]
-                ),
-            ),
+            ): _first_sensor_selector([item for item in excluded if item != reference]),
             vol.Optional(CONF_SENSORS_PLUS, default=plus): _list_selector(
                 device_class, excluded
             ),

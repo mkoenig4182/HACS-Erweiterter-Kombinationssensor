@@ -2,6 +2,12 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.008
+
+* **Fix HTTP 500 beim Bearbeiten:** Das Feld "Erster Sensor" war mit `vol.Any(vol.Equal(""), EntitySelector)` gebaut. Diesen Verbund kann Home Assistant nicht nach JSON serialisieren (`ValueError: unable to serialize schema: Equal('')`), deshalb antwortete `POST /api/config/config_entries/options/flow` mit 500 und der Dialog "Bearbeiten" liess sich nicht oeffnen. Das Feld nutzt jetzt wieder den reinen Entity-Selector.
+* **Regressionstests:** Neuer Test serialisiert Formular-Ergebnisse wie die HTTP-Antwort (`tests/test_flow_integration.py`) und ein eigener Test fuer das Schema (`tests/test_schema_serialization.py`, parameterisiert ueber die Sensorklasse).
+* `pytest.ini` mit `asyncio_mode = auto` fuer die Integrationstests.
+
 ## 2026.12.007
 
 * **Alles in einem Formular:** Der erste Sensor steht jetzt direkt auf der Hauptseite zusammen mit Name, Plus- und Minus-Liste, Grenzen und Statistik-Klasse. Die separaten Schritte "Name + erster Sensor" und "Sensoren" entfallen - beim Anlegen wie beim Bearbeiten.

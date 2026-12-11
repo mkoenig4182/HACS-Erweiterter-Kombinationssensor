@@ -263,12 +263,10 @@ check("Kein separates Listen-Schema", hasattr(flow_mod, "_lists_schema"), False)
 
 
 def selector_config(schema, key_name):
-    """Selector-Config eines Feldes; entpackt vol.Any(vol.Equal(""), Selector)."""
+    """Selector-Config eines Feldes."""
     for key, value in schema.schema.items():
         if getattr(key, "schema", None) != key_name:
             continue
-        while isinstance(value, flow_mod.vol.Any):
-            value = value.validators[1]
         return value.config
     raise AssertionError(key_name)
 

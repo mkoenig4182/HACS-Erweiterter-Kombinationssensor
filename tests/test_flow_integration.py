@@ -162,3 +162,56 @@ async def test_preview_websocket(hass: HomeAssistant):
     )
     await hass.async_block_till_done()
     assert events[-1]["state"] == "30"
+
+
+@pytest.mark.asyncio
+async def test_flow_results_are_json_serializable(hass: HomeAssistant):
+    """Formular-Ergebnisse muessen sich wie in der HTTP-Antwort serialisieren lassen."""
+    import json
+
+    from homeassistant.helpers import config_validation as cv
+    from voluptuous_serialize import convert
+
+    def _check(result):
+        assert result["data_schema"] is not None
+        json.dumps(
+            convert(result["data_schema"], custom_serializer=cv.custom_serializer)
+        )
+
+    _set(hass, "sensor.ref", 10)
+    _set(hass, "sensor.a", 5)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    _check(result)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Summe", "first_sensor": "sensor.weg"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    _check(result)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "name": "Summe",
+            "first_sensor": "sensor.ref",
+            "sensors_plus": ["sensor.a"],
+            "min_value": -100.0,
+            "max_value": 100.0,
+            "state_class": "total",
+        },
+    )
+    entry = result["result"]
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    _check(result)
+
+    # Fehlerfall im Options-Flow: Name fehlt -> Formular mit Fehlern
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "  ", "first_sensor": "sensor.ref"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"]["base"] == "name_required"
+    _check(result)
