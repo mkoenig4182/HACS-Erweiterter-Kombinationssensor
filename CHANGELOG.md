@@ -2,6 +2,12 @@
 
 Versionsschema: `YYYY.MM.NNN`. Die Zaehler `NNN` beginnt mit jedem Monatswechsel neu bei `001` (z. B. `2026.12.001`, `2026.12.002`, `2027.01.001`).
 
+## 2026.12.010
+
+* **`hacs.json` wieder gueltig:** Die aktuelle HACS-Action hat die Pruefung verschaerft und verlangt das Feld `country`. Ergaenzt (`["DE"]`), Reihenfolge der Schluessel aufgeraeumt.
+* **Integration-Kategorien ergaenzt:** `helpers.calculate_value` und `energy.meters_monitoring` im Manifest - damit entfaellt die HACS-Warnung "manifest has no categories". Hinweis: Hassfest verbietet eine Oberkategorie, wenn eine Unterkategorie angegeben ist, deshalb `helpers.calculate_value` statt `helpers`.
+* Beide Pruefungen lokal mit den echten Containern (`ghcr.io/hacs/action:main` und `ghcr.io/home-assistant/hassfest`) verifiziert: Hassfest 0 Fehler, HACS 10/10 Checks.
+
 ## 2026.12.009
 
 * **Keine ungueltigen state_class mehr:** Bisher wurde standardmaessig `total` gespeichert - auch bei Leistungssensoren (`device_class: power`), wo Home Assistant nur `measurement` akzeptiert. Das erzeugte Warnungen im Log und machte die Langzeitstatistik ungueltig.

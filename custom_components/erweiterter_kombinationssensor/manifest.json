@@ -1,6 +1,10 @@
 {
   "domain": "erweiterter_kombinationssensor",
   "name": "Erweiterter Kombinationssensor (+-)",
+  "categories": [
+    "helpers.calculate_value",
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@mkoenig4182"
   ],
@@ -9,5 +13,5 @@
   "integration_type": "helper",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/mkoenig4182/HACS-Erweiterter-Kombinationssensor/issues",
-  "version": "2026.12.009"
+  "version": "2026.12.010"
 }
